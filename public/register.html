@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChseFN — Register</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-title">ChseFN</span>
+        <span class="brand-sub" id="mode-label">Duos Reload • Middle East</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/">Leaderboard</a>
+        <a href="/register.html" aria-current="page">Register</a>
+        <a href="/admin.html">Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>How to Register</h1>
+        <p class="subtitle">Registration and scoring are handled through Yunite in Discord. No website sign-up required.</p>
+      </div>
+      <a class="btn" id="discord-cta" href="#" target="_blank" rel="noopener noreferrer">Join Discord</a>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <span class="step-num">1</span>
+        <div>
+          <p class="step-title">Join the Tournament Discord</p>
+          <p class="step-desc">
+            Enter our Discord server using the <a id="discord-inline" href="#" target="_blank" rel="noopener noreferrer">tournament invite link</a>. Lobby codes and announcements are posted there.
+          </p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step-num">2</span>
+        <div>
+          <p class="step-title">Link Your Epic Account in Yunite</p>
+          <p class="step-desc">Verify your Epic Games account with the Yunite bot inside Discord so automatic lobby tracking works for your duo.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step-num">3</span>
+        <div>
+          <p class="step-title">Register Your Duo with Yunite</p>
+          <p class="step-desc">Use the Yunite registration channel in Discord to sign up with your teammate. Both players must accept.</p>
+        </div>
+      </li>
+      <li class="step">
+        <span class="step-num">4</span>
+        <div>
+          <p class="step-title">Check In 30 Minutes Before Start</p>
+          <p class="step-desc">Confirm your spot in Discord 30 minutes before Game 1. Unchecked teams may be replaced from the waitlist.</p>
+        </div>
+      </li>
+    </ol>
+
+    <section class="card">
+      <div class="page-head" style="margin-bottom: 0.9rem;">
+        <h2 style="margin: 0;">Registered Teams</h2>
+        <span class="live-badge" id="team-counter" data-state="live">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="team-count-text">—</span>
+        </span>
+      </div>
+      <div class="team-grid" id="team-list">
+        <div class="empty-state">Loading registered teams…</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DISCORD_INVITE_URL = 'https://discord.gg/REPLACE_WITH_INVITE';
+
+    for (const id of ['discord-cta', 'discord-inline']) {
+      document.getElementById(id).href = DISCORD_INVITE_URL;
+    }
+
+    const teamList = document.getElementById('team-list');
+    const teamCountText = document.getElementById('team-count-text');
+    const teamCounter = document.getElementById('team-counter');
+    const modeLabel = document.getElementById('mode-label');
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    }
+
+    function renderTeams(state) {
+      if (state.mode) modeLabel.textContent = state.mode;
+      const teams = state.teams ?? [];
+      teamCountText.textContent = `${teams.length}/${state.maxTeams}`;
+      teamList.replaceChildren();
+
+      if (!teams.length) {
+        teamList.appendChild(el('div', 'empty-state', 'No teams synced from Yunite yet.'));
+        return;
+      }
+
+      for (const team of teams) {
+        const card = el('div', 'team-card');
+        card.appendChild(el('div', 'team-name', team.name));
+        card.appendChild(
+          el('div', 'team-players', team.players.length ? team.players.join(' & ') : 'Players pending')
+        );
+        teamList.appendChild(card);
+      }
+    }
+
+    const stream = new EventSource('/api/stream');
+    stream.onopen = () => { teamCounter.dataset.state = 'live'; };
+    stream.onmessage = (event) => {
+      teamCounter.dataset.state = 'live';
+      renderTeams(JSON.parse(event.data));
+    };
+    stream.onerror = () => { teamCounter.dataset.state = 'reconnecting'; };
+  </script>
+</body>
+</html>

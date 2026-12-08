@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChseFN — Live Leaderboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-title">ChseFN</span>
+        <span class="brand-sub" id="mode-label">Duos Reload • Middle East</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/" aria-current="page">Leaderboard</a>
+        <a href="/register.html">Register</a>
+        <a href="/admin.html">Admin</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Live Standings</h1>
+        <p class="subtitle">Click any team to inspect per-game placements and eliminations.</p>
+      </div>
+      <div class="live-badge" id="live-badge" data-state="reconnecting" role="status" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="live-text">Connecting</span>
+      </div>
+    </div>
+
+    <section class="meta-strip" aria-label="Tournament summary">
+      <div class="stat">
+        <div class="stat-label">Registered Teams</div>
+        <div class="stat-value" id="stat-teams">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Games</div>
+        <div class="stat-value" id="stat-games">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Last Update</div>
+        <div class="stat-value" id="stat-updated">—</div>
+      </div>
+    </section>
+
+    <section class="table-wrap" aria-label="Leaderboard">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Team</th>
+            <th class="num hide-sm">Wins</th>
+            <th class="num">Kills</th>
+            <th class="num">Points</th>
+            <th class="num">Games</th>
+          </tr>
+        </thead>
+        <tbody id="board-body">
+          <tr><td colspan="6" class="empty-state">Loading standings…</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <p class="rules-note" id="scoring-summary"></p>
+  </main>
+
+  <script>
+    const expanded = new Set();
+    let latestState = null;
+
+    const badge = document.getElementById('live-badge');
+    const liveText = document.getElementById('live-text');
+    const boardBody = document.getElementById('board-body');
+    const statTeams = document.getElementById('stat-teams');
+    const statGames = document.getElementById('stat-games');
+    const statUpdated = document.getElementById('stat-updated');
+    const modeLabel = document.getElementById('mode-label');
+    const scoringSummary = document.getElementById('scoring-summary');
+
+    function setLive(connected) {
+      badge.dataset.state = connected ? 'live' : 'reconnecting';
+      liveText.textContent = connected ? 'Live' : 'Reconnecting';
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    }
+
+    function formatScoring(state) {
+      if (!state.placementPoints) return '';
+      const bands = state.placementPoints
+        .map((b) => (b.from === b.to ? `#${b.from}: ${b.points}` : `#${b.from}-${b.to}: ${b.points}`))
+        .join(' · ');
+      return `Scoring: ${state.pointsPerKill} pt/kill · Placement (${bands})`;
+    }
+
+    function render(state) {
+      latestState = state;
+      if (state.mode) modeLabel.textContent = state.mode;
+      statTeams.textContent = `${state.teamCount}/${state.maxTeams}`;
+      statGames.textContent = String(state.games);
+      statUpdated.textContent = state.updatedAt
+        ? new Date(state.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : '—';
+      scoringSummary.textContent = formatScoring(state);
+
+      boardBody.replaceChildren();
+      if (!state.leaderboard.length) {
+        const tr = document.createElement('tr');
+        const td = el('td', 'empty-state', 'No teams registered yet. Check the Register page to sign up via Yunite.');
+        td.colSpan = 6;
+        tr.appendChild(td);
+        boardBody.appendChild(tr);
+        return;
+      }
+
+      for (const row of state.leaderboard) {
+        const isOpen = expanded.has(row.teamId);
+        const tr = el('tr', 'team-row');
+        const toggle = () => {
+          if (expanded.has(row.teamId)) expanded.delete(row.teamId);
+          else expanded.add(row.teamId);
+          render(latestState);
+        };
+        tr.addEventListener('click', toggle);
+
+        const rankClass = row.rank <= 3 ? `rank-cell rank-${row.rank}` : 'rank-cell';
+        tr.appendChild(el('td', rankClass, row.rank));
+
+        const teamTd = document.createElement('td');
+        teamTd.appendChild(el('div', 'team-name', row.name));
+        if (row.players.length) {
+          teamTd.appendChild(el('div', 'team-players', row.players.join(' & ')));
+        }
+        tr.appendChild(teamTd);
+
+        tr.appendChild(el('td', 'num hide-sm', row.wins));
+        tr.appendChild(el('td', 'num', row.kills));
+        tr.appendChild(el('td', 'num points-cell', row.points));
+
+        const btnTd = el('td', 'num');
+        const btn = el('button', 'expand-btn', `${row.games.length} ${isOpen ? '▲' : '▼'}`);
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', String(isOpen));
+        btn.setAttribute('aria-label', `Toggle game breakdown for ${row.name}`);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggle();
+        });
+        btnTd.appendChild(btn);
+        tr.appendChild(btnTd);
+        boardBody.appendChild(tr);
+
+        if (isOpen) {
+          const detailTr = el('tr', 'breakdown-row');
+          const detailTd = document.createElement('td');
+          detailTd.colSpan = 6;
+
+          if (!row.games.length) {
+            detailTd.appendChild(el('div', 'team-players', 'No games recorded yet.'));
+          } else {
+            const grid = el('div', 'game-pills');
+            for (const g of row.games) {
+              const pill = el('div', 'game-pill');
+              pill.appendChild(el('div', 'game-pill-title', `Game ${g.game}`));
+              const body = el('div', 'game-pill-body');
+              body.appendChild(el('span', '', `#${g.placement} · ${g.kills} kills`));
+              body.appendChild(el('strong', 'points-cell', `${g.points} pts`));
+              pill.appendChild(body);
+              grid.appendChild(pill);
+            }
+            detailTd.appendChild(grid);
+          }
+
+          detailTr.appendChild(detailTd);
+          boardBody.appendChild(detailTr);
+        }
+      }
+    }
+
+    const stream = new EventSource('/api/stream');
+    stream.onopen = () => setLive(true);
+    stream.onmessage = (event) => {
+      setLive(true);
+      render(JSON.parse(event.data));
+    };
+    stream.onerror = () => setLive(false);
+  </script>
+</body>
+</html>
