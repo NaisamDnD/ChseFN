@@ -3,135 +3,302 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChseFN — Admin Console</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>Tournament Admin · CHSE Duos Reload Cup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@900&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span class="brand-title">ChseFN</span>
-        <span class="brand-sub">Admin Console</span>
-      </a>
-      <nav class="nav" aria-label="Primary">
-        <a href="/">Leaderboard</a>
-        <a href="/register.html">Register</a>
-        <a href="/admin.html" aria-current="page">Admin</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="admin-sidebar" aria-label="Console navigation">
+      <div class="sidebar-brand">
+        <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect width="28" height="28" rx="6" fill="#351a2b"/>
+          <path d="M18.5 9.5H11.5V18.5H18.5" stroke="#edccbe" stroke-width="3" stroke-linecap="square"/>
+        </svg>
+        <div>
+          <span class="brand-word">CHSE</span>
+          <span class="brand-sub">Admin console</span>
+        </div>
+        <button type="button" class="sidebar-close" id="sidebar-close">Close</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Admin sections">
+        <div class="nav-group">Console</div>
+        <a class="nav-item" href="/admin.html" aria-current="page">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="1.5"/>
+            <path d="M2 6h12M6 6v7.5"/>
+          </svg>
+          <span>Match results</span>
+        </a>
+        <a class="nav-item" href="#teams-card">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="6" cy="5.5" r="2.2"/>
+            <path d="M2.2 13c.4-2 2-3.2 3.8-3.2s3.4 1.2 3.8 3.2"/>
+            <circle cx="11.2" cy="6" r="1.6"/>
+            <path d="M10.5 9.8c1.4.2 2.6 1.2 3 2.8"/>
+          </svg>
+          <span>Registered teams</span>
+        </a>
+
+        <div class="nav-group">Public site</div>
+        <a class="nav-item" href="/">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M2.5 12.5h11M4 10V6.5M8 10V3.5M12 10V5.5"/>
+          </svg>
+          <span>Live standings</span>
+        </a>
+        <a class="nav-item" href="/register.html">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M8 3.5v9M3.5 8h9"/>
+          </svg>
+          <span>Registration page</span>
+        </a>
       </nav>
+
+      <div class="sidebar-foot">
+        Middle East · Duos Reload · 20 teams max
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="admin-sidebar">Menu</button>
+          <div class="crumb">CHSE / <strong>Tournament admin</strong></div>
+        </div>
+        <div class="topbar-right">
+          <div class="scope-divider">
+            <span class="scope-label" id="topbar-scope">Duos Reload · Middle East</span>
+            <button type="button" class="btn btn-secondary" id="logout-btn" hidden>Lock</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="canvas">
+        <div class="title-row">
+          <div>
+            <h1>Tournament admin</h1>
+            <p class="title-sub">Import FNPR replay reports after each game, review placements and kills, and manage registered duos.</p>
+          </div>
+        </div>
+
+        <section class="kpis" id="admin-kpis" aria-label="Tournament progress" hidden>
+          <div class="kpi">
+            <div class="kpi-label">Registered duos</div>
+            <div class="kpi-value" id="kpi-teams">0<small>/ 20</small></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Games saved</div>
+            <div class="kpi-value" id="kpi-games">0<small>/ 6</small></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Recorded rows</div>
+            <div class="kpi-value" id="kpi-rows">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Open slots</div>
+            <div class="kpi-value" id="kpi-open">20</div>
+          </div>
+        </section>
+
+        <section class="game-strip" id="game-strip" aria-label="Games overview" hidden></section>
+
+        <div class="grid-12" id="auth-card">
+          <section class="panel span-7" aria-labelledby="auth-heading">
+            <div class="panel-head">
+              <h2 id="auth-heading">Admin sign in</h2>
+              <span class="panel-meta">Host session</span>
+            </div>
+            <form id="auth-form" class="form-row">
+              <div class="field">
+                <label for="admin-password">Admin password</label>
+                <input id="admin-password" type="password" autocomplete="current-password" required>
+              </div>
+              <div>
+                <button type="submit" class="btn">Sign in</button>
+              </div>
+            </form>
+            <div class="status-msg" id="auth-status" role="status" aria-live="polite"></div>
+            <div class="checklist">
+              <div>Stay in the match until it ends so FNPR records every placement.</div>
+              <div>Upload the exported FNPR .html file to auto-match registered Epic names.</div>
+              <div>Saving a game pushes updated standings to all viewers immediately.</div>
+            </div>
+          </section>
+
+          <section class="panel span-5" aria-labelledby="lobby-summary-heading">
+            <div class="panel-head">
+              <h2 id="lobby-summary-heading">Lobby status</h2>
+              <span class="panel-meta">Public summary</span>
+            </div>
+            <div class="overview-rows">
+              <div class="overview-row">
+                <span class="overview-key">Registered teams</span>
+                <span class="overview-val" id="public-teams-count">Loading…</span>
+              </div>
+              <div class="overview-row">
+                <span class="overview-key">Format</span>
+                <span class="overview-val" id="public-mode">Duos Reload (ME)</span>
+              </div>
+              <div class="overview-row">
+                <span class="overview-key">Scheduled games</span>
+                <span class="overview-val" id="public-games">6</span>
+              </div>
+              <div class="overview-row">
+                <span class="overview-key">Elimination scoring</span>
+                <span class="overview-val" id="public-ppk">1 pt / kill</span>
+              </div>
+              <div class="overview-row">
+                <span class="overview-key">Tie-breakers</span>
+                <span class="overview-val">Points, wins, kills, best</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel span-12" aria-labelledby="public-preview-heading">
+            <div class="panel-head">
+              <h2 id="public-preview-heading">Current standings snapshot</h2>
+              <span class="panel-meta">Sign in above to import replays or edit teams</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Team</th>
+                    <th scope="col">Players</th>
+                    <th scope="col" class="num">Wins</th>
+                    <th scope="col" class="num">Kills</th>
+                    <th scope="col" class="num">Points</th>
+                  </tr>
+                </thead>
+                <tbody id="public-standings-body">
+                  <tr><td colspan="6" class="empty-state">Loading current standings…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel" id="import-card" hidden>
+          <div class="panel-head">
+            <h2>Import or enter game results</h2>
+            <span class="panel-meta">FNPR HTML parser and manual editor</span>
+          </div>
+
+          <div class="toolbar">
+            <div class="field">
+              <label for="game-select">Game</label>
+              <select id="game-select"></select>
+            </div>
+            <div class="field">
+              <label for="fnpr-file">Upload FNPR file (.html)</label>
+              <input id="fnpr-file" type="file" accept=".html,.htm,text/html">
+            </div>
+            <div>
+              <button type="button" class="btn btn-secondary" id="manual-btn">Manual entry</button>
+            </div>
+            <div>
+              <button type="button" class="btn btn-secondary" id="load-saved-btn" hidden>Load saved game</button>
+            </div>
+          </div>
+
+          <p class="meta-line" id="import-meta" hidden></p>
+
+          <div class="warn-banner" id="placement-warning" role="alert" hidden>
+            <strong>Incomplete recording detected:</strong> One or more rows have an empty placement ("-" in the FNPR file). The recorder must stay in the match until it ends (dying and spectating is fine). Fill in the missing placements below before saving.
+          </div>
+
+          <div id="preview-section" hidden>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Replay players</th>
+                    <th scope="col">Registered team</th>
+                    <th scope="col" class="num">Placement</th>
+                    <th scope="col" class="num">Kills</th>
+                    <th scope="col" class="num">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="preview-body"></tbody>
+              </table>
+            </div>
+
+            <div class="missing-box" id="missing-box" hidden>
+              <p class="missing-title" id="missing-title">Registered teams missing from preview</p>
+              <div class="missing-list" id="missing-list"></div>
+            </div>
+
+            <div class="actions-row">
+              <button type="button" class="btn" id="save-game-btn">Save game</button>
+              <button type="button" class="btn btn-secondary" id="add-row-btn">Add blank row</button>
+            </div>
+          </div>
+
+          <div class="status-msg" id="game-status" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="panel" id="teams-card" hidden>
+          <div class="panel-head">
+            <h2 id="teams-heading">Registered teams</h2>
+            <span class="panel-meta">Discord handles visible to admins only</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Team</th>
+                  <th scope="col">Epic names</th>
+                  <th scope="col">Discord</th>
+                  <th scope="col" class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="teams-body">
+                <tr><td colspan="5" class="empty-state">No teams registered yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="status-msg" id="teams-status" role="status" aria-live="polite"></div>
+        </section>
+      </main>
     </div>
-  </header>
-
-  <main class="container">
-    <div class="page-head">
-      <div>
-        <h1>Tournament Admin</h1>
-        <p class="subtitle">Import FNPR replay reports after each game, review placements and kills, and manage registered teams.</p>
-      </div>
-      <button type="button" class="btn btn-secondary" id="logout-btn" hidden>Lock</button>
-    </div>
-
-    <section class="card" id="auth-card">
-      <h2>Admin Password</h2>
-      <form id="auth-form" class="form-grid">
-        <div class="field">
-          <label for="admin-password">Password</label>
-          <input id="admin-password" type="password" autocomplete="current-password" required>
-        </div>
-        <div>
-          <button type="submit" class="btn">Unlock</button>
-        </div>
-      </form>
-      <div class="status-msg" id="auth-status" role="status" aria-live="polite"></div>
-    </section>
-
-    <section class="card" id="import-card" hidden>
-      <h2>Import or Enter Game Results</h2>
-
-      <div class="toolbar">
-        <div class="field">
-          <label for="game-select">Game</label>
-          <select id="game-select"></select>
-        </div>
-        <div class="field">
-          <label for="fnpr-file">Upload FNPR file (.html)</label>
-          <input id="fnpr-file" type="file" accept=".html,.htm,text/html">
-        </div>
-        <div>
-          <button type="button" class="btn btn-secondary" id="manual-btn">Manual entry</button>
-        </div>
-        <div>
-          <button type="button" class="btn btn-secondary" id="load-saved-btn" hidden>Load saved game</button>
-        </div>
-      </div>
-
-      <p class="meta-line" id="import-meta" hidden></p>
-
-      <div class="warn-banner" id="placement-warning" role="alert" hidden>
-        <strong>Incomplete recording detected:</strong> One or more rows have an empty placement ("-" in the FNPR file). The recorder must stay in the match until it ends (dying and spectating is fine). Fill in the missing placements below before saving.
-      </div>
-
-      <div id="preview-section" hidden>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Replay Players</th>
-                <th>Registered Team</th>
-                <th class="num">Placement</th>
-                <th class="num">Kills</th>
-                <th class="num">Action</th>
-              </tr>
-            </thead>
-            <tbody id="preview-body"></tbody>
-          </table>
-        </div>
-
-        <div class="missing-box" id="missing-box" hidden>
-          <p class="missing-title" id="missing-title">Registered teams missing from preview</p>
-          <div class="missing-list" id="missing-list"></div>
-        </div>
-
-        <div class="actions-row">
-          <button type="button" class="btn" id="save-game-btn">Save game</button>
-          <button type="button" class="btn btn-secondary" id="add-row-btn">Add blank row</button>
-        </div>
-      </div>
-
-      <div class="status-msg" id="game-status" role="status" aria-live="polite"></div>
-    </section>
-
-    <section class="card" id="teams-card" hidden>
-      <h2 id="teams-heading">Registered Teams</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Team</th>
-              <th>Epic Names</th>
-              <th>Discord</th>
-              <th class="num">Action</th>
-            </tr>
-          </thead>
-          <tbody id="teams-body">
-            <tr><td colspan="5" class="empty-state">No teams registered yet.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="status-msg" id="teams-status" role="status" aria-live="polite"></div>
-    </section>
-  </main>
+  </div>
 
   <script>
     const STORAGE_KEY = 'chsefn_admin_password';
 
+    const sidebar = document.getElementById('admin-sidebar');
+    const menuToggle = document.getElementById('menu-toggle');
+    const sidebarClose = document.getElementById('sidebar-close');
+    if (menuToggle && sidebar) {
+      const toggleNav = (open) => {
+        sidebar.classList.toggle('is-open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+      };
+      menuToggle.addEventListener('click', () => toggleNav(!sidebar.classList.contains('is-open')));
+      if (sidebarClose) sidebarClose.addEventListener('click', () => toggleNav(false));
+      sidebar.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => toggleNav(false)));
+    }
+
     const authCard = document.getElementById('auth-card');
+    const adminKpis = document.getElementById('admin-kpis');
+    const gameStrip = document.getElementById('game-strip');
     const importCard = document.getElementById('import-card');
     const teamsCard = document.getElementById('teams-card');
     const logoutBtn = document.getElementById('logout-btn');
     const authForm = document.getElementById('auth-form');
     const passwordInput = document.getElementById('admin-password');
     const authStatus = document.getElementById('auth-status');
+
+    const kpiTeams = document.getElementById('kpi-teams');
+    const kpiGames = document.getElementById('kpi-games');
+    const kpiRows = document.getElementById('kpi-rows');
+    const kpiOpen = document.getElementById('kpi-open');
 
     const gameSelect = document.getElementById('game-select');
     const fnprFileInput = document.getElementById('fnpr-file');
@@ -155,8 +322,51 @@
     let registeredTeams = [];
     let savedResults = [];
     let totalGames = 6;
-    let maxTeams;
+    let maxTeams = 20;
     let previewRows = [];
+
+    // Populate public summary card and standings snapshot while locked
+    fetch('/api/leaderboard')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const pubTeams = document.getElementById('public-teams-count');
+        const pubMode = document.getElementById('public-mode');
+        const pubGames = document.getElementById('public-games');
+        const pubPpk = document.getElementById('public-ppk');
+        const pubBody = document.getElementById('public-standings-body');
+        if (pubTeams) pubTeams.textContent = `${data.teamCount} / ${data.maxTeams}`;
+        if (pubMode && data.mode) pubMode.textContent = data.mode;
+        if (pubGames) pubGames.textContent = String(data.games);
+        if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill`;
+        if (pubBody) {
+          pubBody.replaceChildren();
+          const top = (data.leaderboard || []).slice(0, 6);
+          if (!top.length) {
+            const tr = document.createElement('tr');
+            const td = el('td', 'empty-state', 'No teams registered yet. Open slots will appear here as teams join.');
+            td.colSpan = 6;
+            tr.appendChild(td);
+            pubBody.appendChild(tr);
+          } else {
+            for (const row of top) {
+              const tr = document.createElement('tr');
+              tr.appendChild(el('td', '', row.rank));
+              const nameTd = el('td', 'team-name', row.name);
+              nameTd.setAttribute('dir', 'auto');
+              tr.appendChild(nameTd);
+              const playersTd = el('td', '', (row.players || []).join(' & '));
+              playersTd.setAttribute('dir', 'auto');
+              tr.appendChild(playersTd);
+              tr.appendChild(el('td', 'num', row.wins));
+              tr.appendChild(el('td', 'num', row.kills));
+              tr.appendChild(el('td', 'num', row.points));
+              pubBody.appendChild(tr);
+            }
+          }
+        }
+      })
+      .catch(() => {});
 
     function getPassword() {
       return sessionStorage.getItem(STORAGE_KEY) || '';
@@ -167,11 +377,13 @@
       node.className = kind ? `status-msg ${kind}` : 'status-msg';
     }
 
-    function setUnlocked(unlocked) {
-      authCard.hidden = unlocked;
-      importCard.hidden = !unlocked;
-      teamsCard.hidden = !unlocked;
-      logoutBtn.hidden = !unlocked;
+    function setAuthenticated(authenticated) {
+      authCard.hidden = authenticated;
+      adminKpis.hidden = !authenticated;
+      gameStrip.hidden = !authenticated;
+      importCard.hidden = !authenticated;
+      teamsCard.hidden = !authenticated;
+      logoutBtn.hidden = !authenticated;
     }
 
     function el(tag, className, text) {
@@ -183,7 +395,7 @@
 
     function handleAuthLoss() {
       sessionStorage.removeItem(STORAGE_KEY);
-      setUnlocked(false);
+      setAuthenticated(false);
       setStatus(authStatus, 'Session expired or password changed.', 'err');
     }
 
@@ -207,6 +419,46 @@
       const count = savedResults.filter((r) => r.game === game).length;
       loadSavedBtn.hidden = count === 0;
       loadSavedBtn.textContent = `Load saved (${count})`;
+      renderGameStrip();
+    }
+
+    function renderKpis() {
+      const gamesSaved = new Set(savedResults.map((r) => r.game)).size;
+      const openSlots = Math.max(0, maxTeams - registeredTeams.length);
+      kpiTeams.replaceChildren(
+        document.createTextNode(String(registeredTeams.length)),
+        el('small', '', `/ ${maxTeams}`)
+      );
+      kpiGames.replaceChildren(
+        document.createTextNode(String(gamesSaved)),
+        el('small', '', `/ ${totalGames}`)
+      );
+      kpiRows.textContent = String(savedResults.length);
+      kpiOpen.textContent = String(openSlots);
+    }
+
+    function renderGameStrip() {
+      if (!gameStrip) return;
+      const current = Number(gameSelect.value || '1');
+      gameStrip.replaceChildren();
+      for (let g = 1; g <= totalGames; g += 1) {
+        const count = savedResults.filter((r) => r.game === g).length;
+        const tile = el(
+          'button',
+          `game-tile${count > 0 ? ' is-saved' : ''}${g === current ? ' is-selected' : ''}`
+        );
+        tile.type = 'button';
+        tile.setAttribute('aria-pressed', String(g === current));
+        tile.appendChild(el('span', 'game-tile-name', `Game ${g}`));
+        tile.appendChild(
+          el('span', 'game-tile-count', count > 0 ? `${count} saved` : 'Pending')
+        );
+        tile.addEventListener('click', () => {
+          gameSelect.value = String(g);
+          updateLoadSavedButton();
+        });
+        gameStrip.appendChild(tile);
+      }
     }
 
     function renderGameSelector() {
@@ -246,7 +498,9 @@
       missingTitle.textContent = `Registered teams missing from preview (${missing.length})`;
       for (const team of missing) {
         const chip = el('span', 'missing-chip');
-        chip.appendChild(el('span', '', `${team.name} (${team.player1} & ${team.player2})`));
+        const label = el('span', '', `${team.name} (${team.player1} & ${team.player2})`);
+        label.setAttribute('dir', 'auto');
+        chip.appendChild(label);
         const addBtn = el('button', '', '+ Add');
         addBtn.type = 'button';
         addBtn.setAttribute('aria-label', `Add ${team.name} to preview`);
@@ -274,7 +528,9 @@
         if (row.teamId === null) tr.className = 'row-unmatched';
 
         const playersTd = document.createElement('td');
-        playersTd.appendChild(el('div', '', row.playersText));
+        const pText = el('div', '', row.playersText);
+        pText.setAttribute('dir', 'auto');
+        playersTd.appendChild(pText);
         if (row.teamId === null && row.reason) {
           playersTd.appendChild(el('div', 'match-reason', row.reason));
         }
@@ -283,7 +539,7 @@
         const teamTd = document.createElement('td');
         const select = el('select', 'cell-input');
         select.setAttribute('aria-label', `Registered team for row ${index + 1}`);
-        const skipOpt = el('option', '', '— Skip / Unmatched —');
+        const skipOpt = el('option', '', 'Skip / Unmatched');
         skipOpt.value = '';
         select.appendChild(skipOpt);
 
@@ -349,7 +605,7 @@
     }
 
     function renderTeamsTable() {
-      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})`;
+      teamsHeading.textContent = `Registered teams (${registeredTeams.length}/${maxTeams})`;
       teamsBody.replaceChildren();
 
       if (!registeredTeams.length) {
@@ -364,8 +620,20 @@
       registeredTeams.forEach((team, idx) => {
         const tr = document.createElement('tr');
         tr.appendChild(el('td', '', idx + 1));
-        tr.appendChild(el('td', 'team-name', team.name));
-        tr.appendChild(el('td', '', `${team.player1} & ${team.player2}`));
+
+        const nameTd = el('td', 'team-name', team.name);
+        nameTd.setAttribute('dir', 'auto');
+        tr.appendChild(nameTd);
+
+        const epicTd = document.createElement('td');
+        epicTd.setAttribute('dir', 'auto');
+        const p1 = el('span', '', team.player1);
+        p1.setAttribute('dir', 'auto');
+        const p2 = el('span', '', team.player2);
+        p2.setAttribute('dir', 'auto');
+        epicTd.append(p1, ' & ', p2);
+        tr.appendChild(epicTd);
+
         tr.appendChild(el('td', '', team.discord));
 
         const actionTd = el('td', 'num');
@@ -403,26 +671,27 @@
       savedResults = data.results;
       totalGames = data.games;
       maxTeams = data.maxTeams;
+      renderKpis();
       renderGameSelector();
       renderTeamsTable();
     }
 
-    async function unlockWithPassword(password) {
+    async function signInWithPassword(password) {
       sessionStorage.setItem(STORAGE_KEY, password);
       try {
         await refreshAdminData();
-        setUnlocked(true);
+        setAuthenticated(true);
         setStatus(authStatus, '');
       } catch (err) {
         sessionStorage.removeItem(STORAGE_KEY);
-        setUnlocked(false);
+        setAuthenticated(false);
         setStatus(authStatus, err.status === 401 ? 'Incorrect password.' : err.message, 'err');
       }
     }
 
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      await unlockWithPassword(passwordInput.value);
+      await signInWithPassword(passwordInput.value);
       passwordInput.value = '';
     });
 
@@ -430,7 +699,7 @@
       sessionStorage.removeItem(STORAGE_KEY);
       previewRows = [];
       renderPreview();
-      setUnlocked(false);
+      setAuthenticated(false);
       setStatus(gameStatus, '');
       setStatus(teamsStatus, '');
     });
@@ -582,7 +851,7 @@
     });
 
     if (getPassword()) {
-      unlockWithPassword(getPassword());
+      signInWithPassword(getPassword());
     }
   </script>
 </body>

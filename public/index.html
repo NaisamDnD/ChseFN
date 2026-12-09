@@ -3,72 +3,464 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChseFN — Live Leaderboard</title>
+  <title>CHSE Duos Reload Cup</title>
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@900&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span class="brand-title">ChseFN</span>
-        <span class="brand-sub" id="mode-label">Duos Reload • Middle East</span>
-      </a>
-      <nav class="nav" aria-label="Primary">
-        <a href="/" aria-current="page">Leaderboard</a>
-        <a href="/register.html">Register</a>
-        <a href="/admin.html">Admin</a>
-      </nav>
+<body id="top">
+  <nav class="site-nav" aria-label="Primary">
+    <a class="wordmark" href="/">CHSE</a>
+    <div class="nav-links">
+      <a href="#standings">Standings</a>
+      <a href="#format">Format</a>
+      <a href="#faq">FAQ</a>
+      <a href="/register.html">Register</a>
+    </div>
+    <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="mobile-menu">Menu</button>
+  </nav>
+
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <div class="mobile-menu-top">
+      <a class="wordmark" href="/">CHSE</a>
+      <button type="button" class="menu-btn" id="menu-close" style="display:inline-flex">Close</button>
+    </div>
+    <div class="mobile-menu-list">
+      <a href="#standings">Standings</a>
+      <a href="#format">Format</a>
+      <a href="#points">Points</a>
+      <a href="#faq">FAQ</a>
+      <a href="/register.html">Register</a>
+    </div>
+    <p class="small-copy muted" data-event-date>Date announced on Discord</p>
+  </div>
+
+  <header class="hero">
+    <div class="hero-meta-row">
+      <p class="hero-date" data-event-date data-load style="--d:80ms">Date announced on Discord</p>
+      <p class="hero-slot-note" id="hero-slot-summary" data-load style="--d:160ms">CHSE Duos Reload Cup · Middle East</p>
+    </div>
+
+    <div class="monument-wrap">
+      <h1 class="monument-title" aria-label="CHSE Duos Reload Cup">
+        <span class="monument-chunk" aria-hidden="true">CH</span>
+        <span class="monument-glyph shutter" aria-hidden="true">
+          <img
+            class="photo-grade"
+            src="/img/gulf-skyline-night.jpg"
+            width="1920"
+            height="1280"
+            fetchpriority="high"
+            decoding="async"
+            alt="Gulf city skyline lit at night over calm water"
+          >
+        </span>
+        <span class="monument-chunk" aria-hidden="true">SE</span>
+      </h1>
+    </div>
+
+    <div class="hero-foot">
+      <p class="hero-desc" data-load style="--d:260ms">
+        A free Duos Reload Fortnite tournament for the Middle East. 20 teams, 6 games, live standings.
+      </p>
+      <div class="hero-actions" data-load style="--d:340ms">
+        <a class="btn" href="/register.html">Register your duo</a>
+        <a class="text-link small-copy" href="#standings">View 20 slots</a>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <div class="page-head">
-      <div>
-        <h1>Live Standings</h1>
-        <p class="subtitle">Click any team to inspect per-game placements and eliminations.</p>
+  <main>
+    <section class="standings-section field-dark" id="standings" aria-labelledby="standings-heading">
+      <div class="wrap">
+        <div class="standings-head">
+          <div class="standings-title-block" data-reveal>
+            <h2 class="section-head" id="standings-heading">Live standings</h2>
+            <p class="standings-sub" id="mode-label">Duos Reload, Middle East. Select any team to inspect per-game placements and kills.</p>
+          </div>
+          <div class="standings-meta" data-reveal style="--rd:80ms">
+            <div class="meta-datum">
+              <span class="meta-datum-label">Lobby slots</span>
+              <span class="meta-datum-value" id="stat-teams">0/20</span>
+            </div>
+            <div class="meta-datum">
+              <span class="meta-datum-label">Games</span>
+              <span class="meta-datum-value" id="stat-games">6</span>
+            </div>
+            <div class="meta-datum">
+              <span class="meta-datum-label">Last update</span>
+              <span class="meta-datum-value" id="stat-updated">Waiting</span>
+            </div>
+            <div class="live-indicator" id="live-badge" data-state="reconnecting" role="status" aria-live="polite">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="live-text">Connecting</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-scroll" data-reveal style="--rd:120ms">
+          <table class="standings-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Team</th>
+                <th scope="col" class="col-num hide-sm">Wins</th>
+                <th scope="col" class="col-num">Kills</th>
+                <th scope="col" class="col-num">Points</th>
+                <th scope="col" class="col-num">Games</th>
+              </tr>
+            </thead>
+            <tbody id="board-body">
+              <tr class="slot-open-row"><td colspan="6">Loading lobby standings…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="standings-foot">
+          <p class="small-copy muted" id="scoring-summary"></p>
+          <a class="text-link small-copy" href="/register.html">Claim an open slot</a>
+        </div>
       </div>
-      <div class="live-badge" id="live-badge" data-state="reconnecting" role="status" aria-live="polite">
-        <span class="live-dot" aria-hidden="true"></span>
-        <span id="live-text">Connecting</span>
+    </section>
+
+    <section class="format-section" id="format" aria-labelledby="format-heading">
+      <div class="wrap">
+        <div class="format-intro">
+          <h2 class="section-head" id="format-heading" data-reveal>How it works</h2>
+          <p data-reveal style="--rd:80ms">
+            Twenty duos, forty players, one custom Middle East Reload lobby. Teammates respawn while one player stays alive, every match runs six games deep, and standings update live after each replay is scored.
+          </p>
+        </div>
+
+        <div class="stages-accordion" role="region" aria-label="Tournament stages" data-reveal style="--rd:140ms">
+          <article class="stage-panel is-open" data-stage="1">
+            <button type="button" class="stage-trigger" aria-expanded="true" aria-controls="stage-body-1">
+              <span class="stage-sliver-label">Register</span>
+            </button>
+            <div class="stage-content" id="stage-body-1">
+              <div class="stage-copy">
+                <h3 class="stage-title">Register</h3>
+                <p class="stage-desc">
+                  Lock one of the 20 duo slots on this site with your team name, both exact Epic Games display names, and a Discord username. Exact Epic spelling lets FNPR match your team automatically.
+                </p>
+              </div>
+              <figure class="stage-media">
+                <img
+                  class="photo-grade"
+                  src="/img/dubai-towers-night.jpg"
+                  width="1920"
+                  height="1280"
+                  loading="lazy"
+                  decoding="async"
+                  alt="High-rise towers in Dubai lit against the night sky"
+                >
+              </figure>
+            </div>
+          </article>
+
+          <article class="stage-panel" data-stage="2">
+            <button type="button" class="stage-trigger" aria-expanded="false" aria-controls="stage-body-2">
+              <span class="stage-sliver-label">Check in on Discord</span>
+            </button>
+            <div class="stage-content" id="stage-body-2">
+              <div class="stage-copy">
+                <h3 class="stage-title">Check in on Discord</h3>
+                <p class="stage-desc">
+                  Join the CHSE Discord before drop time for the confirmed Gulf evening schedule and lobby check-in. The custom matchmaking code is posted in the tournament channel before each game.
+                </p>
+              </div>
+              <figure class="stage-media">
+                <img
+                  class="photo-grade"
+                  src="/img/riyadh-orbit-night.jpg"
+                  width="1920"
+                  height="1271"
+                  loading="lazy"
+                  decoding="async"
+                  alt="Night lights of Riyadh photographed from the International Space Station"
+                >
+              </figure>
+            </div>
+          </article>
+
+          <article class="stage-panel" data-stage="3">
+            <button type="button" class="stage-trigger" aria-expanded="false" aria-controls="stage-body-3">
+              <span class="stage-sliver-label">Play 6 games</span>
+            </button>
+            <div class="stage-content" id="stage-body-3">
+              <div class="stage-copy">
+                <h3 class="stage-title">Play 6 games</h3>
+                <p class="stage-desc">
+                  All 20 duos drop into the same custom Reload lobby across six consecutive matches on Middle East servers. Tight map, fast reboots, and every placement counts from first to twentieth.
+                </p>
+              </div>
+              <figure class="stage-media">
+                <img
+                  class="photo-grade"
+                  src="/img/dubai-towers-glow.jpg"
+                  width="1920"
+                  height="1202"
+                  loading="lazy"
+                  decoding="async"
+                  alt="Lit skyscrapers along the Gulf reflected across dark water at night"
+                >
+              </figure>
+            </div>
+          </article>
+
+          <article class="stage-panel" data-stage="4">
+            <button type="button" class="stage-trigger" aria-expanded="false" aria-controls="stage-body-4">
+              <span class="stage-sliver-label">Replays scored</span>
+            </button>
+            <div class="stage-content" id="stage-body-4">
+              <div class="stage-copy">
+                <h3 class="stage-title">Replays scored</h3>
+                <p class="stage-desc">
+                  The host stays in each lobby until the end so every placement is captured cleanly, analyses the match replay with FNPR, and imports the results straight into the live scoreboard.
+                </p>
+              </div>
+              <figure class="stage-media">
+                <img
+                  class="photo-grade"
+                  src="/img/gulf-skyline-night.jpg"
+                  width="1920"
+                  height="1280"
+                  loading="lazy"
+                  decoding="async"
+                  alt="Gulf city skyline lit at night over calm water"
+                >
+              </figure>
+            </div>
+          </article>
+
+          <article class="stage-panel" data-stage="5">
+            <button type="button" class="stage-trigger" aria-expanded="false" aria-controls="stage-body-5">
+              <span class="stage-sliver-label">Final standings</span>
+            </button>
+            <div class="stage-content" id="stage-body-5">
+              <div class="stage-copy">
+                <h3 class="stage-title">Final standings</h3>
+                <p class="stage-desc">
+                  After Game 6, total points crown the cup winner. Ties break in order by total points, Victory Royales, total eliminations, and best single-game placement.
+                </p>
+              </div>
+              <figure class="stage-media">
+                <img
+                  class="photo-grade"
+                  src="/img/riyadh-dunes.jpg"
+                  width="1920"
+                  height="1280"
+                  loading="lazy"
+                  decoding="async"
+                  alt="Wind-rippled desert sand dunes northeast of Riyadh"
+                >
+              </figure>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="points-section" id="points" aria-labelledby="points-heading">
+      <div class="wrap">
+        <div class="points-grid">
+          <div class="points-left">
+            <h2 class="section-head" id="points-heading" data-reveal>Points and scoring</h2>
+            <p class="statement" data-reveal style="--rd:80ms">
+              Free to enter. Points for every place and every kill.
+            </p>
+            <p data-reveal style="--rd:140ms">
+              Every team that loads into the lobby scores in every match. Consistent placements build the lead, while aggressive fights add one point per elimination with no kill cap.
+            </p>
+            <p class="tiebreak-note" data-reveal style="--rd:180ms">
+              Tie-breaks in order: total points, wins, total kills, best single-game placement.
+            </p>
+            <div data-reveal style="--rd:220ms">
+              <a class="btn" href="/register.html">Register your duo</a>
+            </div>
+          </div>
+
+          <div class="points-right" data-reveal style="--rd:120ms">
+            <dl class="points-list" id="scoring-list" aria-label="Placement and elimination points">
+              <div class="points-item points-kill-row">
+                <dt class="points-place">Loading scoring rules…</dt>
+                <dd class="points-amount">…</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="points-media-pair">
+          <figure class="points-video-frame" data-reveal>
+            <video
+              class="photo-grade"
+              data-ambient
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              poster="/img/arabia-night-pass-poster.jpg"
+              width="720"
+              height="480"
+              aria-hidden="true"
+            >
+              <source src="/img/arabia-night-pass.webm" type="video/webm">
+            </video>
+          </figure>
+          <div class="points-photo-pair">
+            <figure class="points-photo-frame" data-reveal style="--rd:80ms">
+              <img
+                class="photo-grade drift-photo"
+                src="/img/riyadh-orbit-night.jpg"
+                width="1920"
+                height="1271"
+                loading="lazy"
+                decoding="async"
+                alt="Night lights of Riyadh photographed from orbit"
+              >
+            </figure>
+            <figure class="points-photo-frame" data-reveal style="--rd:140ms">
+              <img
+                class="photo-grade drift-photo"
+                src="/img/riyadh-dunes.jpg"
+                width="1920"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+                alt="Ridged sand dunes in the Arabian desert"
+              >
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq-section field-dark" id="faq" aria-labelledby="faq-heading">
+      <div class="wrap">
+        <div class="faq-head-row">
+          <div class="faq-head-left" data-reveal>
+            <h2 class="section-head" id="faq-heading">Questions</h2>
+          </div>
+          <figure class="faq-head-photo" data-reveal style="--rd:80ms">
+            <img
+              class="photo-grade drift-photo"
+              src="/img/dubai-towers-glow.jpg"
+              width="1920"
+              height="1202"
+              loading="lazy"
+              decoding="async"
+              alt="Gulf towers lit against a dark sky and reflected on water"
+            >
+          </figure>
+        </div>
+
+        <div class="faq-list">
+          <article class="faq-row" data-reveal>
+            <h3 class="faq-q">When is it?</h3>
+            <p class="faq-a">
+              The exact date is not locked yet and will be posted first on our Discord server. Matches will run in Gulf evening time so Middle East duos can play all six games in one session.
+            </p>
+          </article>
+
+          <article class="faq-row" data-reveal style="--rd:50ms">
+            <h3 class="faq-q">Who can play?</h3>
+            <p class="faq-a">
+              Any duo queueing on Middle East servers. Both teammates must register with their exact Epic Games display names so FNPR replay imports credit the right team without manual fixes.
+            </p>
+          </article>
+
+          <article class="faq-row" data-reveal style="--rd:100ms">
+            <h3 class="faq-q">What if my teammate disconnects?</h3>
+            <p class="faq-a">
+              In Fortnite Reload, your duo stays in the fight while one teammate is still alive and reboots stay active until late game. If someone drops before the bus launches, alert the host in Discord; once live, the lobby plays on.
+            </p>
+          </article>
+
+          <article class="faq-row" data-reveal style="--rd:150ms">
+            <h3 class="faq-q">How are points counted?</h3>
+            <p class="faq-a">
+              Every game awards placement points from first through twentieth place plus one point per elimination. After each match, the host runs the replay through FNPR and publishes the updated table here immediately.
+            </p>
+          </article>
+
+          <article class="faq-row" data-reveal style="--rd:200ms">
+            <h3 class="faq-q">How do I get the lobby code?</h3>
+            <p class="faq-a">
+              The custom matchmaking key is shared inside the tournament Discord channel shortly before each game starts. Check in on Discord ahead of Game 1 so your duo loads in on time.
+            </p>
+          </article>
+
+          <article class="faq-row" data-reveal style="--rd:250ms">
+            <h3 class="faq-q">Is it really free?</h3>
+            <p class="faq-a">
+              Yes. Entry costs nothing and there are no hidden fees. Claim one of the 20 slots, confirm your Epic names, join the Discord, and drop into all six games.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <a class="cta-band" href="/register.html" aria-label="Register your duo for the CHSE Duos Reload Cup">
+      <div class="cta-top" data-reveal>
+        <p class="cta-lead">Twenty duo slots, six Reload games, free entry on Middle East servers.</p>
+        <p class="cta-mid" id="cta-slot-note">20 slots total · Middle East · Date announced on Discord</p>
+        <svg class="cta-arrow" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M12 36L36 12M36 12H16M36 12V32" stroke="currentColor" stroke-width="3.5" stroke-linecap="square" stroke-linejoin="miter"/>
+        </svg>
+      </div>
+      <span class="cta-word" data-reveal style="--rd:80ms">REGISTER</span>
+    </a>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-top">
+      <div class="footer-places">
+        <a class="footer-place-link" href="/register.html">Register your duo</a>
+        <a class="footer-place-link" data-discord-link href="https://discord.gg/chsefn">Join Discord</a>
+      </div>
+      <div class="footer-nav-cols">
+        <div class="footer-col">
+          <a href="#standings">Standings</a>
+          <a href="#format">Format</a>
+          <a href="#points">Points</a>
+        </div>
+        <div class="footer-col">
+          <a href="#faq">Questions</a>
+          <a href="/register.html">Register</a>
+          <a href="/admin.html">Admin console</a>
+        </div>
+        <div class="footer-col">
+          <a data-discord-link href="https://discord.gg/chsefn">Discord server</a>
+          <a href="#top">Back to top</a>
+        </div>
       </div>
     </div>
 
-    <section class="meta-strip" aria-label="Tournament summary">
-      <div class="stat">
-        <div class="stat-label">Registered Teams</div>
-        <div class="stat-value" id="stat-teams">—</div>
+    <div class="footer-meta">
+      <p class="footer-credits">
+        Pictures and footage:
+        <a href="https://commons.wikimedia.org/wiki/File:Dubai_skyline_unsplash.jpg">“Dubai skyline unsplash”</a> by Robert Bock, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
+        <a href="https://commons.wikimedia.org/wiki/File:Dubai_Night_Time_(Pexels-804915).jpg">“Dubai Night Time (Pexels-804915)”</a> by Zaib Azhar, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
+        <a href="https://commons.wikimedia.org/wiki/File:Dubai_skyscrapers_at_night_2011.jpg">“Dubai skyscrapers at night 2011”</a> by Michaelbibin from Pixabay, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
+        <a href="https://commons.wikimedia.org/wiki/File:Riyadh,_Saudi_Arabia_at_Night_(ISS006-E-42625).jpg">“Riyadh, Saudi Arabia at Night (ISS006-E-42625)”</a> by Astronauts, <a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>, via Wikimedia Commons;
+        <a href="https://commons.wikimedia.org/wiki/File:Sand_Dunes_sa.jpg">“Sand Dunes sa”</a> by Meshari Alawfi, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, via Wikimedia Commons;
+        <a href="https://commons.wikimedia.org/wiki/File:Western_Europe_to_the_Arabian_Peninsula.ogv">“Western Europe to the Arabian Peninsula”</a> by ISS Expedition 29 crew, <a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>, via Wikimedia Commons.
+      </p>
+      <div class="footer-bottom-bar">
+        <span>CHSE Duos Reload Cup. Independent community event, not affiliated with Epic Games.</span>
+        <span data-event-date>Date announced on Discord</span>
       </div>
-      <div class="stat">
-        <div class="stat-label">Games</div>
-        <div class="stat-value" id="stat-games">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Last Update</div>
-        <div class="stat-value" id="stat-updated">—</div>
-      </div>
-    </section>
+    </div>
 
-    <section class="table-wrap" aria-label="Leaderboard">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Team</th>
-            <th class="num hide-sm">Wins</th>
-            <th class="num">Kills</th>
-            <th class="num">Points</th>
-            <th class="num">Games</th>
-          </tr>
-        </thead>
-        <tbody id="board-body">
-          <tr><td colspan="6" class="empty-state">Loading standings…</td></tr>
-        </tbody>
-      </table>
-    </section>
+    <div class="footer-monument" aria-hidden="true">
+      <span class="footer-monument-word">CHSE</span>
+    </div>
+  </footer>
 
-    <p class="rules-note" id="scoring-summary"></p>
-  </main>
-
+  <script src="/site.js"></script>
   <script>
     const expanded = new Set();
     let latestState = null;
@@ -81,6 +473,24 @@
     const statUpdated = document.getElementById('stat-updated');
     const modeLabel = document.getElementById('mode-label');
     const scoringSummary = document.getElementById('scoring-summary');
+    const scoringList = document.getElementById('scoring-list');
+    const heroSlotSummary = document.getElementById('hero-slot-summary');
+    const ctaSlotNote = document.getElementById('cta-slot-note');
+
+    // How it works accordion
+    const stagePanels = [...document.querySelectorAll('.stage-panel')];
+    stagePanels.forEach((panel) => {
+      const trigger = panel.querySelector('.stage-trigger');
+      if (!trigger) return;
+      trigger.addEventListener('click', () => {
+        stagePanels.forEach((other) => {
+          const isTarget = other === panel;
+          other.classList.toggle('is-open', isTarget);
+          const btn = other.querySelector('.stage-trigger');
+          if (btn) btn.setAttribute('aria-expanded', String(isTarget));
+        });
+      });
+    });
 
     function setLive(connected) {
       badge.dataset.state = connected ? 'live' : 'reconnecting';
@@ -94,35 +504,82 @@
       return node;
     }
 
+    function ordinal(n) {
+      const mod100 = n % 100;
+      if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+      const mod10 = n % 10;
+      if (mod10 === 1) return `${n}st`;
+      if (mod10 === 2) return `${n}nd`;
+      if (mod10 === 3) return `${n}rd`;
+      return `${n}th`;
+    }
+
     function formatScoring(state) {
       if (!state.placementPoints) return '';
       const bands = state.placementPoints
-        .map((b) => (b.from === b.to ? `#${b.from}: ${b.points}` : `#${b.from}-${b.to}: ${b.points}`))
+        .map((b) => (b.from === b.to ? `#${b.from}: ${b.points}` : `#${b.from}–${b.to}: ${b.points}`))
         .join(' · ');
       return `Scoring: ${state.pointsPerKill} pt/kill · Placement (${bands})`;
     }
 
+    function renderScoringList(state) {
+      if (!scoringList || !state.placementPoints) return;
+      scoringList.replaceChildren();
+
+      const killItem = el('div', 'points-item points-kill-row');
+      killItem.appendChild(el('dt', 'points-place', 'Each elimination'));
+      killItem.appendChild(el('dd', 'points-amount', `+${state.pointsPerKill} pt`));
+      scoringList.appendChild(killItem);
+
+      for (const band of state.placementPoints) {
+        const item = el('div', 'points-item');
+        const label =
+          band.from === band.to
+            ? `${ordinal(band.from)} place`
+            : `${ordinal(band.from)}–${ordinal(band.to)} place`;
+        item.appendChild(el('dt', 'points-place', label));
+        item.appendChild(el('dd', 'points-amount', `${band.points} pts`));
+        scoringList.appendChild(item);
+      }
+    }
+
     function render(state) {
       latestState = state;
-      if (state.mode) modeLabel.textContent = state.mode;
-      statTeams.textContent = `${state.teamCount}/${state.maxTeams}`;
-      statGames.textContent = String(state.games);
+      const maxTeams = state.maxTeams || 20;
+      const teamCount = state.teamCount || 0;
+      const openSlots = Math.max(0, maxTeams - teamCount);
+
+      if (state.mode) {
+        modeLabel.textContent = `${state.mode}. Select any team to inspect per-game placements and eliminations.`;
+      }
+      if (heroSlotSummary) {
+        heroSlotSummary.textContent =
+          openSlots === 0
+            ? `CHSE Duos Reload Cup · All ${maxTeams} slots filled`
+            : `CHSE Duos Reload Cup · ${openSlots} of ${maxTeams} slots open`;
+      }
+      if (ctaSlotNote) {
+        ctaSlotNote.textContent =
+          openSlots === 0
+            ? `All ${maxTeams} slots filled · ${EVENT_DATE_TEXT}`
+            : `${openSlots} of ${maxTeams} slots open · ${EVENT_DATE_TEXT}`;
+      }
+      statTeams.textContent = `${teamCount}/${maxTeams}`;
+      statGames.textContent = String(state.games ?? 6);
       statUpdated.textContent = state.updatedAt
-        ? new Date(state.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        : '—';
+        ? new Date(state.updatedAt).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        : 'Waiting';
       scoringSummary.textContent = formatScoring(state);
+      renderScoringList(state);
 
       boardBody.replaceChildren();
-      if (!state.leaderboard.length) {
-        const tr = document.createElement('tr');
-        const td = el('td', 'empty-state', 'No teams registered yet. Visit the Register page to sign up your duo.');
-        td.colSpan = 6;
-        tr.appendChild(td);
-        boardBody.appendChild(tr);
-        return;
-      }
+      const rows = state.leaderboard || [];
 
-      for (const row of state.leaderboard) {
+      for (const row of rows) {
         const isOpen = expanded.has(row.teamId);
         const tr = el('tr', 'team-row');
         const toggle = () => {
@@ -132,21 +589,31 @@
         };
         tr.addEventListener('click', toggle);
 
-        const rankClass = row.rank <= 3 ? `rank-cell rank-${row.rank}` : 'rank-cell';
+        const rankClass = row.rank <= 3 ? `col-rank rank-${row.rank}` : 'col-rank';
         tr.appendChild(el('td', rankClass, row.rank));
 
         const teamTd = document.createElement('td');
-        teamTd.appendChild(el('div', 'team-name', row.name));
-        if (row.players.length) {
-          teamTd.appendChild(el('div', 'team-players', row.players.join(' & ')));
+        const nameDiv = el('div', 'team-name', row.name);
+        nameDiv.setAttribute('dir', 'auto');
+        teamTd.appendChild(nameDiv);
+        if (row.players && row.players.length) {
+          const playersDiv = el('div', 'team-players');
+          playersDiv.setAttribute('dir', 'auto');
+          row.players.forEach((p, idx) => {
+            if (idx > 0) playersDiv.append(' & ');
+            const span = el('span', '', p);
+            span.setAttribute('dir', 'auto');
+            playersDiv.appendChild(span);
+          });
+          teamTd.appendChild(playersDiv);
         }
         tr.appendChild(teamTd);
 
-        tr.appendChild(el('td', 'num hide-sm', row.wins));
-        tr.appendChild(el('td', 'num', row.kills));
-        tr.appendChild(el('td', 'num points-cell', row.points));
+        tr.appendChild(el('td', 'col-num hide-sm', row.wins));
+        tr.appendChild(el('td', 'col-num', row.kills));
+        tr.appendChild(el('td', 'col-num points-val', row.points));
 
-        const btnTd = el('td', 'num');
+        const btnTd = el('td', 'col-num');
         const btn = el('button', 'expand-btn', `${row.games.length} ${isOpen ? '▲' : '▼'}`);
         btn.type = 'button';
         btn.setAttribute('aria-expanded', String(isOpen));
@@ -173,7 +640,7 @@
               pill.appendChild(el('div', 'game-pill-title', `Game ${g.game}`));
               const body = el('div', 'game-pill-body');
               body.appendChild(el('span', '', `#${g.placement} · ${g.kills} kills`));
-              body.appendChild(el('strong', 'points-cell', `${g.points} pts`));
+              body.appendChild(el('strong', 'game-pill-pts', `${g.points} pts`));
               pill.appendChild(body);
               grid.appendChild(pill);
             }
@@ -183,6 +650,24 @@
           detailTr.appendChild(detailTd);
           boardBody.appendChild(detailTr);
         }
+      }
+
+      // Render remaining open lobby slots up to maxTeams so the 20-slot monument base always reads complete
+      for (let slot = rows.length + 1; slot <= maxTeams; slot += 1) {
+        const tr = el('tr', 'slot-open-row');
+        tr.appendChild(el('td', 'col-rank', slot));
+        const labelTd = document.createElement('td');
+        labelTd.appendChild(el('span', 'slot-open-label', `Slot ${slot} – Open`));
+        tr.appendChild(labelTd);
+        tr.appendChild(el('td', 'col-num hide-sm', '–'));
+        tr.appendChild(el('td', 'col-num', '–'));
+        tr.appendChild(el('td', 'col-num', '–'));
+        const actionTd = el('td', 'col-num');
+        const link = el('a', 'slot-claim-link', 'Claim slot');
+        link.href = '/register.html';
+        actionTd.appendChild(link);
+        tr.appendChild(actionTd);
+        boardBody.appendChild(tr);
       }
     }
 
