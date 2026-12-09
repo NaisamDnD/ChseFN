@@ -1,5 +1,5 @@
 /* Shared tournament site config and UI helpers */
-const EVENT_DATE_TEXT = 'Date announced on Discord';
+const EVENT_DATE_TEXT = 'Fri 18 Dec 2026';
 const DISCORD_INVITE_URL = 'https://discord.gg/A8E35Mv6HU';
 const DEFAULT_POLL_MS = 5000;
 

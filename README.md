@@ -1,4 +1,4 @@
-# ChseFN — Fortnite Duos Reload Tournament Site
+# Kaani Cup — Fortnite Duos Reload Tournament Site
 
 Cloudflare Workers + D1 web app for a free Middle East Duos Reload Fortnite tournament (20 duo teams = 40 players, 6 games). Teams register directly on the site, the admin imports per-game results from [FNPR](https://fnpr.site) replay exports (with manual entry as fallback), and the leaderboard refreshes automatically every 5 seconds.
 
