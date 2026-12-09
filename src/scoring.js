@@ -7,9 +7,7 @@ export function leaderboard(teams, results) {
       {
         teamId: team.id,
         name: team.name,
-        players: team.players
-          ? [...team.players]
-          : [team.player1, team.player2].filter(Boolean),
+        players: [team.player1, team.player2],
         points: 0,
         wins: 0,
         kills: 0,

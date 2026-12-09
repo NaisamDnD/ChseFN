@@ -31,9 +31,9 @@ test('placementPointsFor matches every scoring band', () => {
 
 test('leaderboard sums placement + kill points and orders per-game breakdown', () => {
   const teams = [
-    { id: 't1', name: 'Alpha', players: ['P1', 'P2'] },
-    { id: 't2', name: 'Bravo', players: ['P3', 'P4'] },
-    { id: 't3', name: 'ZeroGames', players: ['P5', 'P6'] },
+    { id: 't1', name: 'Alpha', player1: 'P1', player2: 'P2' },
+    { id: 't2', name: 'Bravo', player1: 'P3', player2: 'P4' },
+    { id: 't3', name: 'ZeroGames', player1: 'P5', player2: 'P6' },
   ];
   const results = [
     { game: 2, teamId: 't1', placement: 1, kills: 5 }, // 25 + 5 = 30
@@ -66,10 +66,10 @@ test('leaderboard sums placement + kill points and orders per-game breakdown', (
 
 test('leaderboard applies tie-breakers: points -> wins -> kills -> best placement', () => {
   const teams = [
-    { id: 'wins', name: 'WinTie', players: [] },
-    { id: 'kills', name: 'KillTie', players: [] },
-    { id: 'best', name: 'BestPlaceTie', players: [] },
-    { id: 'worse', name: 'WorsePlaceTie', players: [] },
+    { id: 'wins', name: 'WinTie', player1: 'A', player2: 'B' },
+    { id: 'kills', name: 'KillTie', player1: 'A', player2: 'B' },
+    { id: 'best', name: 'BestPlaceTie', player1: 'A', player2: 'B' },
+    { id: 'worse', name: 'WorsePlaceTie', player1: 'A', player2: 'B' },
   ];
 
   // Every team scores exactly 30 points across games.
