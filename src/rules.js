@@ -3,6 +3,8 @@ export const RULES = Object.freeze({
   maxTeams: 20,
   games: 6,
   pointsPerKill: 2,
+  // Kills past this in one game still count for stats and tie-breakers, but score no points.
+  maxScoredKillsPerGame: 10,
   // Inclusive placement bands; placements past the last band score 0.
   placementPoints: Object.freeze([
     Object.freeze({ from: 1, to: 1, points: 25 }),
@@ -26,6 +28,10 @@ export const RULES = Object.freeze({
     Object.freeze({ key: 'bestPlacement', direction: 'asc' }),
   ]),
 });
+
+export function killPointsFor(kills) {
+  return Math.min(kills, RULES.maxScoredKillsPerGame) * RULES.pointsPerKill;
+}
 
 export function placementPointsFor(placement) {
   const band = RULES.placementPoints.find(

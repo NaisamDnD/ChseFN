@@ -384,7 +384,7 @@
           <div class="fn-panel points-info-card" data-reveal>
             <p class="points-lead">Points for every placement and every elimination.</p>
             <p class="points-copy">
-              Every duo that drops into the lobby scores in every match from 1st through 20th. Smart rotations stack consistent placement points while aggressive fights earn +2 points per elimination with no kill cap.
+              Every duo that drops into the lobby scores in every match from 1st through 20th. Smart rotations stack consistent placement points while aggressive fights earn +2 points per elimination, up to 10 eliminations (20 points) per game.
             </p>
 
             <div class="scoring-pillars" aria-label="Scoring highlights">
@@ -400,7 +400,7 @@
                   <span class="pillar-val">+2 PTS</span>
                   <img class="item-icon" src="/img/fortnite/items/assault-rifle.webp" width="24" height="24" loading="lazy" decoding="async" alt="">
                 </div>
-                <span class="pillar-label">Per Elimination</span>
+                <span class="pillar-label">Per Elim · Max 20/Game</span>
               </div>
               <div class="pillar-card rarity-rare">
                 <div class="pillar-card-head">
@@ -485,7 +485,7 @@
           <article class="faq-tile rarity-epic">
             <h3 class="faq-q"><img class="item-icon" src="/img/fortnite/items/smg.webp" width="24" height="24" loading="lazy" decoding="async" alt=""><span>How are points counted?</span></h3>
             <p class="faq-a">
-              Every game awards placement points from 1st through 20th place plus two points per elimination. After each match, the host runs the replay through FNPR and publishes the updated leaderboard immediately.
+              Every game awards placement points from 1st through 20th place plus two points per elimination, capped at 20 kill points per game. After each match, the host runs the replay through FNPR and publishes the updated leaderboard immediately.
             </p>
           </article>
 
@@ -631,7 +631,7 @@
       const bands = state.placementPoints
         .map((b) => (b.from === b.to ? `#${b.from}: ${b.points}` : `#${b.from}–${b.to}: ${b.points}`))
         .join(' · ');
-      return `Scoring: ${state.pointsPerKill} pt/elim · Placement (${bands})`;
+      return `Scoring: ${state.pointsPerKill} pt/elim (max ${state.maxScoredKillsPerGame} elims per game) · Placement (${bands})`;
     }
 
     function itemIcon(src) {
@@ -653,7 +653,7 @@
       const killItem = el('div', 'points-item points-kill-row');
       const killDt = el('dt', 'points-place');
       killDt.appendChild(itemIcon('/img/fortnite/items/assault-rifle.webp'));
-      killDt.appendChild(el('span', '', 'Each Elimination'));
+      killDt.appendChild(el('span', '', `Each Elimination (max ${state.maxScoredKillsPerGame}/game)`));
       killItem.appendChild(killDt);
       killItem.appendChild(el('dd', 'points-amount', `+${state.pointsPerKill} PTS`));
       scoringList.appendChild(killItem);

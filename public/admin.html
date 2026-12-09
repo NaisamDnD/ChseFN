@@ -185,7 +185,7 @@
               </div>
               <div class="overview-row">
                 <span class="overview-key">Elimination scoring</span>
-                <span class="overview-val" id="public-ppk">2 pt / kill</span>
+                <span class="overview-val" id="public-ppk">2 pt / kill · max 20/game</span>
               </div>
               <div class="overview-row">
                 <span class="overview-key">Tie-breakers</span>
@@ -381,7 +381,7 @@
       if (pubTeams) pubTeams.textContent = `${data.teamCount} / ${data.maxTeams}`;
       if (pubMode && data.mode) pubMode.textContent = data.mode;
       if (pubGames) pubGames.textContent = String(data.games);
-      if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill`;
+      if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill · max ${data.pointsPerKill * data.maxScoredKillsPerGame}/game`;
       if (pubBody) {
         pubBody.replaceChildren();
         const top = (data.leaderboard || []).slice(0, 6);

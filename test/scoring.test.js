@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { RULES, placementPointsFor } from '../src/rules.js';
+import { RULES, killPointsFor, placementPointsFor } from '../src/rules.js';
 import { leaderboard } from '../src/scoring.js';
 
 test('placementPointsFor matches every scoring band', () => {
@@ -72,20 +72,22 @@ test('leaderboard applies tie-breakers: points -> wins -> kills -> best placemen
     { id: 'worse', name: 'WorsePlaceTie', player1: 'A', player2: 'B' },
   ];
 
-  // Every team scores exactly 45 points across games (2 points per kill).
+  // Every team scores exactly 45 points; no game passes the 10-kill cap.
   const results = [
-    // wins: 1 win (25) + 10 kills = 45 pts, 1 win, best #1
+    // wins: 1 win, 10 kills (25 + 20)
     { game: 1, teamId: 'wins', placement: 1, kills: 10 },
 
-    // kills: 0 wins, 18 kills, best #7 (9 + 36 = 45)
-    { game: 1, teamId: 'kills', placement: 7, kills: 18 },
+    // kills: 0 wins, 17 kills, best #7 (9+20 + 2+14)
+    { game: 1, teamId: 'kills', placement: 7, kills: 10 },
+    { game: 2, teamId: 'kills', placement: 16, kills: 7 },
 
-    // best: 0 wins, 16 kills, best #4 (13 + 32 = 45)
-    { game: 1, teamId: 'best', placement: 4, kills: 16 },
+    // best: 0 wins, 15 kills, best #4 (13+16 + 2+14)
+    { game: 1, teamId: 'best', placement: 4, kills: 8 },
+    { game: 2, teamId: 'best', placement: 16, kills: 7 },
 
-    // worse: 0 wins, 16 kills, best #5 across two games (11+20 + 2+12 = 45)
-    { game: 1, teamId: 'worse', placement: 5, kills: 10 },
-    { game: 2, teamId: 'worse', placement: 16, kills: 6 },
+    // worse: 0 wins, 15 kills, best #5 (11+16 + 4+14)
+    { game: 1, teamId: 'worse', placement: 5, kills: 8 },
+    { game: 2, teamId: 'worse', placement: 12, kills: 7 },
   ];
 
   const rows = leaderboard(teams, results);
@@ -98,4 +100,20 @@ test('leaderboard applies tie-breakers: points -> wins -> kills -> best placemen
       { rank: 4, teamId: 'worse', points: 45 },
     ]
   );
+});
+
+test('kill points cap at 10 kills per game while raw kills still count', () => {
+  assert.equal(killPointsFor(0), 0);
+  assert.equal(killPointsFor(10), 20);
+  assert.equal(killPointsFor(17), 20);
+
+  const teams = [{ id: 't1', name: 'Fraggers', player1: 'P1', player2: 'P2' }];
+  const results = [
+    { game: 1, teamId: 't1', placement: 1, kills: 15 }, // 25 + 20 (capped)
+    { game: 2, teamId: 't1', placement: 12, kills: 3 }, // 4 + 6
+  ];
+  const [row] = leaderboard(teams, results);
+  assert.equal(row.points, 55);
+  assert.equal(row.kills, 18);
+  assert.equal(row.games[0].points, 45);
 });

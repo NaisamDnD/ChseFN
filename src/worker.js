@@ -338,6 +338,7 @@ async function handleApiRequest(request, env, url) {
       mode: RULES.mode,
       placementPoints: RULES.placementPoints,
       pointsPerKill: RULES.pointsPerKill,
+      maxScoredKillsPerGame: RULES.maxScoredKillsPerGame,
       updatedAt: new Date().toISOString(),
     });
   }

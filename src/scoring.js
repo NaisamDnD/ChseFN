@@ -1,4 +1,4 @@
-import { RULES, placementPointsFor } from './rules.js';
+import { RULES, killPointsFor, placementPointsFor } from './rules.js';
 
 export function leaderboard(teams, results) {
   const byTeam = new Map(
@@ -22,7 +22,7 @@ export function leaderboard(teams, results) {
     if (!entry) continue;
 
     const points =
-      placementPointsFor(r.placement) + r.kills * RULES.pointsPerKill;
+      placementPointsFor(r.placement) + killPointsFor(r.kills);
     entry.points += points;
     if (r.placement === 1) entry.wins += 1;
     entry.kills += r.kills;
