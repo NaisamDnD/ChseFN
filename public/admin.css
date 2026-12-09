@@ -1,23 +1,28 @@
 /* ==========================================================================
-   Kaani Cup — Admin Host Console Styles
-   Reuses :root palette, Burbank font, and .fn-btn system from /style.css
+   Kaani Cup — FNCS Dark Admin Host Console Styles
+   Reuses :root obsidian/FNCS palette, Burbank font, rarity tokens & .fn-btn
    ========================================================================== */
 
 .app-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: 268px minmax(0, 1fr);
+  background:
+    radial-gradient(ellipse 65% 40% at 78% 0%, rgba(43, 107, 255, 0.14) 0%, transparent 64%),
+    linear-gradient(180deg, var(--fn-bg-900) 0%, var(--fn-bg-950) 100%);
 }
 
-/* Menu-like Lobby Sidebar */
+/* FNCS Broadcast Console Sidebar */
 .sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #071642 0%, #050f30 100%);
-  border-right: 2px solid rgba(74, 139, 255, 0.3);
+  background:
+    linear-gradient(180deg, rgba(11, 13, 20, 0.98) 0%, rgba(5, 6, 10, 0.99) 100%);
+  border-right: 1.5px solid rgba(43, 107, 255, 0.34);
+  box-shadow: 6px 0 28px rgba(0, 0, 0, 0.55);
   padding: 20px 16px;
   z-index: 40;
 }
@@ -29,7 +34,7 @@
   gap: 10px;
   padding-bottom: 18px;
   margin-bottom: 18px;
-  border-bottom: 1px solid var(--fn-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .sidebar-close {
@@ -47,9 +52,9 @@
   margin: 14px 0 4px 10px;
   font-family: var(--font-display);
   font-size: 0.85rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--fn-cyan);
+  color: var(--fn-blue-400);
 }
 
 .nav-group:first-child {
@@ -61,19 +66,19 @@
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
-  border-radius: 5px;
+  border-radius: 2px;
   font-family: var(--font-display);
   font-size: 1.12rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fn-ink-soft);
   border: 1px solid transparent;
-  transform: skewX(-6deg);
+  transform: skewX(-8deg);
   transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .nav-item > * {
-  transform: skewX(6deg);
+  transform: skewX(8deg);
 }
 
 .nav-item svg {
@@ -83,14 +88,14 @@
 }
 
 .nav-item:hover {
-  background: rgba(43, 107, 255, 0.28);
-  border-color: rgba(132, 180, 255, 0.35);
+  background: rgba(43, 107, 255, 0.2);
+  border-color: rgba(74, 135, 255, 0.42);
   color: #ffffff;
 }
 
 .nav-item[aria-current='page'] {
-  background: linear-gradient(180deg, #ffe24d 0%, var(--fn-yellow) 100%);
-  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, #ffe352 0%, var(--fn-yellow) 100%);
+  border-color: rgba(255, 245, 196, 0.8);
   box-shadow: 0 3px 0 var(--fn-yellow-edge);
   color: var(--fn-yellow-ink);
 }
@@ -98,9 +103,10 @@
 .sidebar-foot {
   margin-top: 16px;
   padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(19, 48, 122, 0.45);
+  border-radius: 2px;
+  background: rgba(17, 21, 34, 0.88);
   border: 1px solid var(--fn-border);
+  border-left: 3px solid var(--fn-blue-500);
   font-size: 0.82rem;
   color: var(--fn-ink-muted);
 }
@@ -121,9 +127,9 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 28px;
-  background: rgba(6, 18, 56, 0.92);
-  backdrop-filter: blur(10px);
-  border-bottom: 2px solid var(--fn-border);
+  background: rgba(7, 8, 12, 0.94);
+  backdrop-filter: blur(12px);
+  border-bottom: 1.5px solid rgba(43, 107, 255, 0.32);
 }
 
 .topbar-left,
@@ -140,7 +146,7 @@
 .crumb {
   font-family: var(--font-display);
   font-size: 1.15rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--fn-ink-muted);
 }
@@ -158,9 +164,9 @@
 .scope-label {
   font-family: var(--font-display);
   font-size: 0.96rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--fn-cyan);
+  color: var(--fn-yellow);
 }
 
 /* Canvas & Layout */
@@ -173,14 +179,26 @@
   width: 100%;
 }
 
+.title-row {
+  position: relative;
+  padding: 22px 26px;
+  clip-path: var(--clip-card);
+  background:
+    linear-gradient(104deg, rgba(7, 8, 12, 0.95) 0%, rgba(11, 14, 24, 0.88) 58%, rgba(43, 107, 255, 0.28) 100%),
+    url('/img/fortnite/maps/oasis-map.webp') 18% 68% / 145% no-repeat;
+  border: 1px solid rgba(43, 107, 255, 0.36);
+  border-left: 4px solid var(--fn-yellow);
+}
+
 .title-row h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.1rem, 3.6vw, 2.9rem);
+  font-size: clamp(2.1rem, 3.6vw, 2.95rem);
   font-style: italic;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 0.98;
+  text-shadow: 0 3px 0 #05060a;
 }
 
 .title-sub {
@@ -189,7 +207,7 @@
   max-width: 66ch;
 }
 
-/* KPI Row */
+/* KPI Row with Rarity Accents */
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -206,17 +224,35 @@
 }
 
 .kpi {
+  position: relative;
   padding: 16px 18px;
-  border-radius: var(--radius-md);
+  clip-path: var(--clip-sm);
   background: var(--fn-tile-grad);
-  border: 2px solid var(--fn-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--fn-border);
+  border-top: 3px solid var(--fn-blue-500);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.kpi:nth-child(1) {
+  border-top-color: var(--rarity-rare);
+}
+
+.kpi:nth-child(2) {
+  border-top-color: var(--rarity-uncommon);
+}
+
+.kpi:nth-child(3) {
+  border-top-color: var(--rarity-epic);
+}
+
+.kpi:nth-child(4) {
+  border-top-color: var(--rarity-legendary-bright);
 }
 
 .kpi-label {
   font-family: var(--font-display);
   font-size: 0.9rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--fn-ink-muted);
 }
@@ -224,10 +260,14 @@
 .kpi-value {
   margin-top: 4px;
   font-family: var(--font-display);
-  font-size: 2.2rem;
+  font-size: 2.25rem;
   letter-spacing: 0.03em;
   line-height: 1;
   color: #ffffff;
+}
+
+.kpi:nth-child(4) .kpi-value {
+  color: var(--fn-yellow);
 }
 
 .kpi-value small {
@@ -249,9 +289,9 @@
   align-items: flex-start;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(11, 31, 92, 0.85);
-  border: 2px solid var(--fn-border);
+  border-radius: 2px;
+  background: rgba(14, 17, 27, 0.92);
+  border: 1.5px solid var(--fn-border);
   cursor: pointer;
   text-align: left;
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
@@ -260,15 +300,16 @@
 .game-tile:hover {
   transform: translateY(-2px);
   border-color: var(--fn-border-strong);
-  background: rgba(30, 79, 216, 0.45);
+  background: rgba(43, 107, 255, 0.22);
 }
 
 .game-tile.is-saved {
-  border-color: rgba(46, 232, 138, 0.5);
+  border-color: rgba(46, 232, 138, 0.55);
+  border-left: 3px solid var(--fn-live);
 }
 
 .game-tile.is-selected {
-  background: linear-gradient(180deg, #ffe24d 0%, var(--fn-yellow) 100%);
+  background: linear-gradient(180deg, #ffe352 0%, var(--fn-yellow) 100%);
   border-color: #ffffff;
   box-shadow: 0 4px 0 var(--fn-yellow-edge);
 }
@@ -316,13 +357,25 @@
 }
 
 .panel {
+  position: relative;
   padding: 22px 24px;
-  border-radius: var(--radius-md);
+  border-radius: 3px;
   background: var(--fn-panel-grad);
-  border: 2px solid var(--fn-border);
+  border: 1px solid var(--fn-border);
   box-shadow:
     var(--shadow-panel),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.panel::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 84px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--fn-yellow) 0%, var(--fn-blue-500) 100%);
+  pointer-events: none;
 }
 
 .panel-head {
@@ -333,23 +386,24 @@
   gap: 10px;
   padding-bottom: 14px;
   margin-bottom: 18px;
-  border-bottom: 1px solid var(--fn-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .panel-head h2 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.55rem;
+  font-style: italic;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .panel-meta {
   font-family: var(--font-display);
-  font-size: 0.9rem;
-  letter-spacing: 0.07em;
+  font-size: 0.88rem;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--fn-cyan);
+  color: var(--fn-blue-400);
 }
 
 /* Auth & Toolbars */
@@ -379,7 +433,7 @@
 .field label {
   font-family: var(--font-display);
   font-size: 0.98rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--fn-ink-soft);
 }
@@ -388,9 +442,9 @@
 .field select {
   width: 100%;
   padding: 11px 14px;
-  border-radius: var(--radius-sm);
-  border: 2px solid var(--fn-border);
-  background: rgba(6, 18, 56, 0.9);
+  border-radius: 2px;
+  border: 1.5px solid rgba(43, 107, 255, 0.34);
+  background: rgba(6, 7, 11, 0.94);
   color: #ffffff;
   font-size: 0.96rem;
 }
@@ -399,7 +453,7 @@
 .field select:focus {
   outline: none;
   border-color: var(--fn-yellow);
-  box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.25);
+  box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.22);
 }
 
 .field input[type='file'] {
@@ -411,9 +465,9 @@
   margin-top: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   padding-top: 14px;
-  border-top: 1px solid var(--fn-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 0.92rem;
   color: var(--fn-ink-soft);
 }
@@ -421,15 +475,17 @@
 .checklist-item {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 10px;
 }
 
-.checklist-item svg {
-  width: 17px;
-  height: 17px;
+.checklist-item svg,
+.checklist-item img {
+  width: 19px;
+  height: 19px;
   color: var(--fn-yellow);
-  margin-top: 2px;
+  margin-top: 1px;
   flex-shrink: 0;
+  object-fit: contain;
 }
 
 /* Overview Rows */
@@ -445,9 +501,10 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(6, 18, 56, 0.68);
-  border: 1px solid var(--fn-border);
+  border-radius: 2px;
+  background: rgba(6, 7, 11, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--fn-blue-500);
 }
 
 .overview-key {
@@ -458,7 +515,7 @@
 .overview-val {
   font-family: var(--font-display);
   font-size: 1.08rem;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #ffffff;
   text-align: right;
@@ -467,9 +524,9 @@
 /* Admin Tables */
 .table-wrap {
   overflow-x: auto;
-  border-radius: var(--radius-sm);
+  border-radius: 2px;
   border: 1px solid var(--fn-border);
-  background: rgba(6, 18, 56, 0.56);
+  background: rgba(6, 7, 11, 0.85);
 }
 
 .table-wrap table {
@@ -480,11 +537,11 @@
 
 .table-wrap th {
   padding: 12px 14px;
-  background: rgba(6, 18, 56, 0.92);
-  border-bottom: 2px solid rgba(74, 139, 255, 0.35);
+  background: rgba(5, 6, 10, 0.98);
+  border-bottom: 2px solid rgba(43, 107, 255, 0.42);
   font-family: var(--font-display);
   font-size: 0.94rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--fn-ink-muted);
   white-space: nowrap;
@@ -492,7 +549,7 @@
 
 .table-wrap td {
   padding: 11px 14px;
-  border-bottom: 1px solid rgba(132, 180, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   vertical-align: middle;
 }
 
@@ -524,9 +581,9 @@
 
 .cell-input {
   padding: 8px 10px;
-  border-radius: 4px;
+  border-radius: 2px;
   border: 1px solid var(--fn-border-strong);
-  background: rgba(6, 18, 56, 0.92);
+  background: rgba(6, 7, 11, 0.96);
   color: #ffffff;
   font-size: 0.92rem;
   max-width: 100%;
@@ -545,9 +602,10 @@
 .meta-line {
   margin: 0 0 14px;
   padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: rgba(43, 107, 255, 0.22);
-  border: 1px solid rgba(124, 180, 255, 0.42);
+  border-radius: 2px;
+  background: rgba(43, 107, 255, 0.16);
+  border: 1px solid rgba(74, 135, 255, 0.45);
+  border-left: 3px solid var(--fn-blue-500);
   font-size: 0.9rem;
   color: var(--fn-ink-soft);
 }
@@ -555,9 +613,10 @@
 .warn-banner {
   margin-bottom: 16px;
   padding: 14px 16px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 184, 48, 0.14);
-  border: 2px solid rgba(255, 184, 48, 0.6);
+  border-radius: 2px;
+  background: rgba(255, 184, 48, 0.12);
+  border: 1.5px solid rgba(255, 184, 48, 0.58);
+  border-left: 4px solid var(--fn-warn);
   color: #fff2d1;
   font-size: 0.92rem;
 }
@@ -565,8 +624,8 @@
 .missing-box {
   margin-top: 16px;
   padding: 16px;
-  border-radius: var(--radius-sm);
-  background: rgba(6, 18, 56, 0.72);
+  border-radius: 2px;
+  background: rgba(6, 7, 11, 0.92);
   border: 1px solid var(--fn-border);
 }
 
@@ -574,7 +633,7 @@
   margin: 0 0 10px;
   font-family: var(--font-display);
   font-size: 1rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--fn-warn);
 }
@@ -590,21 +649,21 @@
   align-items: center;
   gap: 10px;
   padding: 6px 10px 6px 12px;
-  border-radius: 4px;
-  background: rgba(19, 48, 122, 0.78);
+  border-radius: 2px;
+  background: rgba(20, 26, 44, 0.92);
   border: 1px solid var(--fn-border-strong);
   font-size: 0.88rem;
 }
 
 .missing-chip button {
   padding: 4px 10px;
-  border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 2px;
+  border: 1px solid rgba(255, 245, 196, 0.7);
   background: var(--fn-yellow);
   color: var(--fn-yellow-ink);
   font-family: var(--font-display);
   font-size: 0.85rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -630,7 +689,7 @@
     width: min(300px, 86vw);
     transform: translateX(-105%);
     transition: transform 0.2s ease;
-    box-shadow: 16px 0 40px rgba(3, 9, 32, 0.72);
+    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.82);
   }
 
   .sidebar.is-open {
@@ -667,6 +726,10 @@
 
   .canvas {
     padding: 18px 16px 32px;
+  }
+
+  .title-row {
+    padding: 18px;
   }
 
   .panel {
