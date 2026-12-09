@@ -23,7 +23,9 @@ Downloaded from the Fortnite Wiki (`static.wikia.nocookie.net`) and compressed t
 | --- | --- | --- |
 | `maps/oasis-map.webp` | Fortnite Reload — Oasis Island Aerial | `https://static.wikia.nocookie.net/fortnite/images/f/f6/Reload_Oasis_Map_-_Promo_-_Fortnite.jpg/revision/latest?cb=20241101234613` |
 | `maps/venture-map.webp` | Fortnite Reload — Venture Island Map | `https://static.wikia.nocookie.net/fortnite/images/9/93/Reload_%28Map%29_-_Promo_-_Fortnite.jpg/revision/latest?cb=20240705135935` |
-| `maps/slurp-rush-map.webp` | Fortnite Reload — Slurp Rush Island Map (cropped to map panel) | `https://static.wikia.nocookie.net/fortnite/images/e/e7/Reload_Slurp_Rush_Update_%28Map%29_-_Promo_-_Fortnite.jpg/revision/latest?cb=20250413144727` |
+| `maps/squid-grounds-map.webp` | Fortnite Reload — Squid Grounds island map (cropped) | `https://static.wikia.nocookie.net/fortnite/images/a/a6/Squid_Grounds_-_Island_-_Fortnite_Reload.png` |
+| `maps/surf-city-map.webp` | Fortnite Reload — Surf City (remix) island map (cropped) | `https://static.wikia.nocookie.net/fortnite/images/8/85/Surf_City_-_Island_-_Fortnite_Reload.png` |
+| `maps/springfield-map.webp` | Fortnite Reload — Springfield island map (cropped) | `https://static.wikia.nocookie.net/fortnite/images/9/94/Springfield_Island_-_Island_-_Fortnite_Reload.png` |
 | `maps/retail-row-reload.webp` | Fortnite Reload — Retail Row POI | `https://static.wikia.nocookie.net/fortnite/images/2/27/Reload_%28Retail_Row%29_-_Promo_-_Fortnite.jpg/revision/latest?cb=20240705135401` |
 
 ## Key Art & FNCS Loading Screens
