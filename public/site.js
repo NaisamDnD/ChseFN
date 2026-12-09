@@ -1,6 +1,6 @@
 /* Shared tournament site config and UI helpers */
 const EVENT_DATE_TEXT = 'Date announced on Discord';
-const DISCORD_INVITE_URL = 'https://discord.gg/chsefn';
+const DISCORD_INVITE_URL = 'https://discord.gg/A8E35Mv6HU';
 
 window.CHSE_SITE = Object.freeze({
   EVENT_DATE_TEXT,
