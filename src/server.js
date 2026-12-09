@@ -4,12 +4,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { config, yuniteConfigured } from './config.js';
+import { config } from './config.js';
 import { createDb } from './db.js';
-import { startPoller } from './poller.js';
+import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { leaderboard } from './scoring.js';
-import { fetchResults, fetchTeams } from './yunite.js';
+import { validateGameResults, validateRegistration } from './validation.js';
 
 const PUBLIC_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -28,6 +28,7 @@ const CONTENT_TYPES = {
 };
 
 const MAX_BODY_BYTES = 16 * 1024;
+const MAX_IMPORT_BYTES = 1024 * 1024;
 const SSE_HEARTBEAT_MS = 25000;
 
 const expectedPasswordHash = crypto
@@ -55,13 +56,15 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
-async function readJsonBody(req) {
+async function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
-      throw new Error('Request body too large');
+    if (size > maxBytes) {
+      const err = new Error('Request body too large');
+      err.status = 413;
+      throw err;
     }
     chunks.push(chunk);
   }
@@ -69,37 +72,26 @@ async function readJsonBody(req) {
   try {
     return JSON.parse(raw);
   } catch {
-    throw new Error('Invalid JSON body');
+    const err = new Error('Invalid JSON body');
+    err.status = 400;
+    throw err;
   }
 }
 
-function validateAdminResult(body, existingTeamIds) {
-  if (!body || typeof body !== 'object') return 'Body must be a JSON object';
-
-  const { game, teamId, placement, kills } = body;
-  if (!Number.isInteger(game) || game < 1 || game > RULES.games) {
-    return `game must be an integer between 1 and ${RULES.games}`;
-  }
-  if (typeof teamId !== 'string' || !teamId.trim()) {
-    return 'teamId must be a non-empty string';
-  }
-  if (!existingTeamIds.has(teamId)) {
-    return `Unknown teamId: ${teamId}`;
-  }
-  if (!Number.isInteger(placement) || placement < 1 || placement > 100) {
-    return 'placement must be an integer between 1 and 100';
-  }
-  if (!Number.isInteger(kills) || kills < 0) {
-    return 'kills must be an integer >= 0';
-  }
-  return null;
+function publicTeam(team) {
+  return {
+    id: team.id,
+    name: team.name,
+    player1: team.player1,
+    player2: team.player2,
+  };
 }
 
 const db = createDb(config.dbPath);
 const sseClients = new Set();
 
 function buildState() {
-  const teams = db.listTeams();
+  const teams = db.listTeams().map(publicTeam);
   const results = db.listResults();
   return {
     leaderboard: leaderboard(teams, results),
@@ -171,12 +163,33 @@ async function handleRequest(req, res) {
   const { pathname } = url;
 
   if (req.method === 'GET' && pathname === '/api/teams') {
-    const teams = db.listTeams();
+    const teams = db.listTeams().map(publicTeam);
     return sendJson(res, 200, {
       teams,
       count: teams.length,
       maxTeams: RULES.maxTeams,
     });
+  }
+
+  if (pathname === '/api/register') {
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message });
+    }
+
+    const check = validateRegistration(body, db.listTeams());
+    if (!check.ok) {
+      return sendJson(res, check.status, { error: check.error });
+    }
+
+    const created = db.addTeam(check.value);
+    broadcastState();
+    return sendJson(res, 201, { team: publicTeam(created) });
   }
 
   if (req.method === 'GET' && pathname === '/api/leaderboard') {
@@ -205,72 +218,109 @@ async function handleRequest(req, res) {
     return;
   }
 
-  if (pathname === '/api/admin/results') {
+  if (pathname === '/api/admin/teams') {
     if (!isAuthorized(req)) {
       return sendJson(res, 401, { error: 'Unauthorized' });
     }
 
     if (req.method === 'GET') {
-      const overrides = db.listResults().filter((r) => r.source === 'admin');
       return sendJson(res, 200, {
-        overrides,
         teams: db.listTeams(),
+        results: db.listResults(),
         games: RULES.games,
+        maxTeams: RULES.maxTeams,
       });
     }
 
-    if (req.method === 'POST') {
-      let body;
-      try {
-        body = await readJsonBody(req);
-      } catch (err) {
-        return sendJson(res, 400, { error: err.message });
-      }
-
-      const teamIds = new Set(db.listTeams().map((t) => t.id));
-      const error = validateAdminResult(body, teamIds);
-      if (error) return sendJson(res, 400, { error });
-
-      db.upsertResults(
-        [
-          {
-            game: body.game,
-            teamId: body.teamId,
-            placement: body.placement,
-            kills: body.kills,
-          },
-        ],
-        'admin'
-      );
-      broadcastState();
-      return sendJson(res, 200, { ok: true });
-    }
-
     if (req.method === 'DELETE') {
-      const gameParam = url.searchParams.get('game');
-      const teamId = url.searchParams.get('teamId') ?? '';
-      const game = Number(gameParam);
-      if (
-        !gameParam ||
-        !Number.isInteger(game) ||
-        game < 1 ||
-        game > RULES.games ||
-        !teamId.trim()
-      ) {
-        return sendJson(res, 400, {
-          error: `Query requires valid game (1..${RULES.games}) and teamId`,
-        });
+      const idParam = url.searchParams.get('id');
+      if (!idParam || !/^\d+$/.test(idParam)) {
+        return sendJson(res, 400, { error: 'Query requires a valid numeric id' });
+      }
+      const id = Number(idParam);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        return sendJson(res, 400, { error: 'Query requires a valid numeric id' });
       }
 
-      const deleted = db.deleteAdminResult(game, teamId);
+      const deleted = db.deleteTeam(id);
       if (!deleted) {
-        return sendJson(res, 404, { error: 'Admin override not found' });
+        return sendJson(res, 404, { error: 'Team not found' });
       }
       broadcastState();
       return sendJson(res, 200, { ok: true });
     }
 
     return sendJson(res, 405, { error: 'Method Not Allowed' });
+  }
+
+  if (pathname === '/api/admin/import') {
+    if (!isAuthorized(req)) {
+      return sendJson(res, 401, { error: 'Unauthorized' });
+    }
+    if (req.method !== 'POST') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    let body;
+    try {
+      body = await readJsonBody(req, MAX_IMPORT_BYTES);
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message });
+    }
+
+    if (!body || typeof body !== 'object' || typeof body.html !== 'string' || !body.html.trim()) {
+      return sendJson(res, 400, { error: 'html must be a non-empty string' });
+    }
+
+    let parsed;
+    try {
+      parsed = parseFnpr(body.html);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+
+    const matched = matchTeams(parsed, db.listTeams());
+    return sendJson(res, 200, {
+      sessionId: parsed.sessionId,
+      mode: parsed.mode,
+      rows: matched.rows,
+      missingTeams: matched.missingTeams,
+    });
+  }
+
+  const gameMatch = pathname.match(/^\/api\/admin\/games\/([^/]+)$/);
+  if (gameMatch) {
+    if (!isAuthorized(req)) {
+      return sendJson(res, 401, { error: 'Unauthorized' });
+    }
+    if (req.method !== 'PUT') {
+      return sendJson(res, 405, { error: 'Method Not Allowed' });
+    }
+
+    const rawGame = gameMatch[1];
+    if (!/^\d+$/.test(rawGame)) {
+      return sendJson(res, 400, {
+        error: `game must be an integer between 1 and ${RULES.games}`,
+      });
+    }
+    const game = Number(rawGame);
+
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, err.status || 400, { error: err.message });
+    }
+
+    const existingTeamIds = new Set(db.listTeams().map((t) => t.id));
+    const check = validateGameResults(game, body, existingTeamIds);
+    if (!check.ok) {
+      return sendJson(res, 400, { error: check.error });
+    }
+
+    db.replaceGameResults(game, check.results);
+    broadcastState();
+    return sendJson(res, 200, { ok: true, game, saved: check.results.length });
   }
 
   if (req.method === 'GET') {
@@ -292,28 +342,11 @@ const server = http.createServer((req, res) => {
   });
 });
 
-let poller = null;
-if (yuniteConfigured) {
-  poller = startPoller({
-    db,
-    fetchTeams,
-    fetchResults,
-    pollMs: config.pollMs,
-    onChange: broadcastState,
-  });
-  console.log(`[server] Yunite poller started (${config.pollMs}ms interval)`);
-} else {
-  console.log(
-    '[server] Yunite env vars missing; poller disabled (admin overrides active)'
-  );
-}
-
 server.listen(config.port, () => {
   console.log(`[server] Listening on http://localhost:${config.port}`);
 });
 
 function shutdown() {
-  poller?.stop();
   clearInterval(heartbeat);
   for (const res of sseClients) res.end();
   sseClients.clear();

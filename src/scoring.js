@@ -7,7 +7,9 @@ export function leaderboard(teams, results) {
       {
         teamId: team.id,
         name: team.name,
-        players: [...(team.players ?? [])],
+        players: team.players
+          ? [...team.players]
+          : [team.player1, team.player2].filter(Boolean),
         points: 0,
         wins: 0,
         kills: 0,
@@ -45,7 +47,10 @@ export function leaderboard(teams, results) {
       const diff = direction === 'desc' ? b[key] - a[key] : a[key] - b[key];
       if (diff !== 0) return diff;
     }
-    return a.name.localeCompare(b.name) || a.teamId.localeCompare(b.teamId);
+    return (
+      a.name.localeCompare(b.name) ||
+      String(a.teamId).localeCompare(String(b.teamId))
+    );
   });
 
   return rows.map((row, index) => ({

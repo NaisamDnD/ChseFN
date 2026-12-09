@@ -115,7 +115,7 @@
       boardBody.replaceChildren();
       if (!state.leaderboard.length) {
         const tr = document.createElement('tr');
-        const td = el('td', 'empty-state', 'No teams registered yet. Check the Register page to sign up via Yunite.');
+        const td = el('td', 'empty-state', 'No teams registered yet. Visit the Register page to sign up your duo.');
         td.colSpan = 6;
         tr.appendChild(td);
         boardBody.appendChild(tr);

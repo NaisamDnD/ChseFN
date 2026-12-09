@@ -17,14 +17,4 @@ export const config = Object.freeze({
   port: parseIntEnv(env.PORT, 3000, 0),
   adminPassword: env.ADMIN_PASSWORD,
   dbPath: env.DB_PATH || './data.db',
-  pollMs: parseIntEnv(env.POLL_MS, 30000, 1000),
-  yunite: Object.freeze({
-    token: env.YUNITE_API_TOKEN || '',
-    guildId: env.YUNITE_GUILD_ID || '',
-    tournamentId: env.YUNITE_TOURNAMENT_ID || '',
-  }),
 });
-
-export const yuniteConfigured = Boolean(
-  config.yunite.token && config.yunite.guildId && config.yunite.tournamentId
-);

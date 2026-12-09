@@ -24,53 +24,44 @@
   <main class="container">
     <div class="page-head">
       <div>
-        <h1>How to Register</h1>
-        <p class="subtitle">Registration and scoring are handled through Yunite in Discord. No website sign-up required.</p>
+        <h1>Register Your Duo</h1>
+        <p class="subtitle">Enter your exact Epic Games display names so replay results match your team automatically.</p>
       </div>
-      <a class="btn" id="discord-cta" href="#" target="_blank" rel="noopener noreferrer">Join Discord</a>
+      <span class="live-badge" id="team-counter" data-state="reconnecting" role="status" aria-live="polite">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="team-count-text">—</span>
+      </span>
     </div>
 
-    <ol class="steps">
-      <li class="step">
-        <span class="step-num">1</span>
-        <div>
-          <p class="step-title">Join the Tournament Discord</p>
-          <p class="step-desc">
-            Enter our Discord server using the <a id="discord-inline" href="#" target="_blank" rel="noopener noreferrer">tournament invite link</a>. Lobby codes and announcements are posted there.
-          </p>
+    <section class="card" aria-labelledby="register-heading">
+      <h2 id="register-heading">Team Registration</h2>
+      <form id="register-form" class="form-grid">
+        <div class="field">
+          <label for="team-name">Team Name</label>
+          <input id="team-name" name="teamName" type="text" minlength="2" maxlength="32" autocomplete="off" required>
         </div>
-      </li>
-      <li class="step">
-        <span class="step-num">2</span>
-        <div>
-          <p class="step-title">Link Your Epic Account in Yunite</p>
-          <p class="step-desc">Verify your Epic Games account with the Yunite bot inside Discord so automatic lobby tracking works for your duo.</p>
+        <div class="field">
+          <label for="player1">Player 1 Epic Name</label>
+          <input id="player1" name="player1" type="text" minlength="3" maxlength="16" autocomplete="off" required>
         </div>
-      </li>
-      <li class="step">
-        <span class="step-num">3</span>
-        <div>
-          <p class="step-title">Register Your Duo with Yunite</p>
-          <p class="step-desc">Use the Yunite registration channel in Discord to sign up with your teammate. Both players must accept.</p>
+        <div class="field">
+          <label for="player2">Player 2 Epic Name</label>
+          <input id="player2" name="player2" type="text" minlength="3" maxlength="16" autocomplete="off" required>
         </div>
-      </li>
-      <li class="step">
-        <span class="step-num">4</span>
-        <div>
-          <p class="step-title">Check In 30 Minutes Before Start</p>
-          <p class="step-desc">Confirm your spot in Discord 30 minutes before Game 1. Unchecked teams may be replaced from the waitlist.</p>
+        <div class="field">
+          <label for="discord">Discord Username</label>
+          <input id="discord" name="discord" type="text" minlength="2" maxlength="37" autocomplete="off" aria-describedby="discord-hint" required>
+          <span class="field-hint" id="discord-hint">Only visible to tournament admins.</span>
         </div>
-      </li>
-    </ol>
+        <div>
+          <button type="submit" class="btn" id="submit-btn">Register Team</button>
+        </div>
+      </form>
+      <div class="status-msg" id="register-status" role="status" aria-live="polite"></div>
+    </section>
 
-    <section class="card">
-      <div class="page-head" style="margin-bottom: 0.9rem;">
-        <h2 style="margin: 0;">Registered Teams</h2>
-        <span class="live-badge" id="team-counter" data-state="live">
-          <span class="live-dot" aria-hidden="true"></span>
-          <span id="team-count-text">—</span>
-        </span>
-      </div>
+    <section class="card" aria-labelledby="teams-heading">
+      <h2 id="teams-heading">Registered Teams</h2>
       <div class="team-grid" id="team-list">
         <div class="empty-state">Loading registered teams…</div>
       </div>
@@ -78,16 +69,19 @@
   </main>
 
   <script>
-    const DISCORD_INVITE_URL = 'https://discord.gg/REPLACE_WITH_INVITE';
-
-    for (const id of ['discord-cta', 'discord-inline']) {
-      document.getElementById(id).href = DISCORD_INVITE_URL;
-    }
-
+    const form = document.getElementById('register-form');
+    const teamNameInput = document.getElementById('team-name');
+    const player1Input = document.getElementById('player1');
+    const player2Input = document.getElementById('player2');
+    const discordInput = document.getElementById('discord');
+    const submitBtn = document.getElementById('submit-btn');
+    const registerStatus = document.getElementById('register-status');
     const teamList = document.getElementById('team-list');
     const teamCountText = document.getElementById('team-count-text');
     const teamCounter = document.getElementById('team-counter');
     const modeLabel = document.getElementById('mode-label');
+
+    let isFull = false;
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -96,26 +90,66 @@
       return node;
     }
 
+    function setStatus(text, kind = '') {
+      registerStatus.textContent = text;
+      registerStatus.className = kind ? `status-msg ${kind}` : 'status-msg';
+    }
+
     function renderTeams(state) {
       if (state.mode) modeLabel.textContent = state.mode;
       const teams = state.teams ?? [];
       teamCountText.textContent = `${teams.length}/${state.maxTeams}`;
-      teamList.replaceChildren();
+      isFull = teams.length >= state.maxTeams;
+      submitBtn.disabled = isFull;
+      submitBtn.textContent = isFull ? 'Tournament Full' : 'Register Team';
 
+      teamList.replaceChildren();
       if (!teams.length) {
-        teamList.appendChild(el('div', 'empty-state', 'No teams synced from Yunite yet.'));
+        teamList.appendChild(el('div', 'empty-state', 'No teams registered yet. Be the first duo to sign up!'));
         return;
       }
 
       for (const team of teams) {
         const card = el('div', 'team-card');
         card.appendChild(el('div', 'team-name', team.name));
-        card.appendChild(
-          el('div', 'team-players', team.players.length ? team.players.join(' & ') : 'Players pending')
-        );
+        card.appendChild(el('div', 'team-players', `${team.player1} & ${team.player2}`));
         teamList.appendChild(card);
       }
     }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isFull) return;
+
+      setStatus('');
+      submitBtn.disabled = true;
+
+      const payload = {
+        teamName: teamNameInput.value.trim(),
+        player1: player1Input.value.trim(),
+        player2: player2Input.value.trim(),
+        discord: discordInput.value.trim(),
+      };
+
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setStatus(data.error || `Registration failed (${res.status})`, 'err');
+          return;
+        }
+        form.reset();
+        setStatus(`Registered "${data.team.name}" successfully!`, 'ok');
+      } catch {
+        setStatus('Network error while registering. Please try again.', 'err');
+      } finally {
+        if (!isFull) submitBtn.disabled = false;
+      }
+    });
 
     const stream = new EventSource('/api/stream');
     stream.onopen = () => { teamCounter.dataset.state = 'live'; };

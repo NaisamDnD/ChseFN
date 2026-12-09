@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChseFN — Admin Overrides</title>
+  <title>ChseFN — Admin Console</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
     <div class="topbar-inner">
       <a class="brand" href="/">
         <span class="brand-title">ChseFN</span>
-        <span class="brand-sub">Admin Override Console</span>
+        <span class="brand-sub">Admin Console</span>
       </a>
       <nav class="nav" aria-label="Primary">
         <a href="/">Leaderboard</a>
@@ -24,8 +24,8 @@
   <main class="container">
     <div class="page-head">
       <div>
-        <h1>Admin Result Overrides</h1>
-        <p class="subtitle">Enter or correct a game result when Yunite misses a match. Admin rows take priority over Yunite data.</p>
+        <h1>Tournament Admin</h1>
+        <p class="subtitle">Import FNPR replay reports after each game, review placements and kills, and manage registered teams.</p>
       </div>
       <button type="button" class="btn btn-secondary" id="logout-btn" hidden>Lock</button>
     </div>
@@ -41,53 +41,84 @@
           <button type="submit" class="btn">Unlock</button>
         </div>
       </form>
-      <div class="status-msg" id="auth-status" role="status"></div>
+      <div class="status-msg" id="auth-status" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card" id="override-card" hidden>
-      <h2>Enter / Override Game Result</h2>
-      <form id="result-form" class="form-grid">
+    <section class="card" id="import-card" hidden>
+      <h2>Import or Enter Game Results</h2>
+
+      <div class="toolbar">
         <div class="field">
-          <label for="team-select">Team</label>
-          <select id="team-select" required></select>
+          <label for="game-select">Game</label>
+          <select id="game-select"></select>
         </div>
         <div class="field">
-          <label for="game-input">Game</label>
-          <input id="game-input" type="number" min="1" step="1" required>
-        </div>
-        <div class="field">
-          <label for="placement-input">Placement (1–100)</label>
-          <input id="placement-input" type="number" min="1" max="100" step="1" required>
-        </div>
-        <div class="field">
-          <label for="kills-input">Kills</label>
-          <input id="kills-input" type="number" min="0" step="1" value="0" required>
+          <label for="fnpr-file">Upload FNPR file (.html)</label>
+          <input id="fnpr-file" type="file" accept=".html,.htm,text/html">
         </div>
         <div>
-          <button type="submit" class="btn">Save Override</button>
+          <button type="button" class="btn btn-secondary" id="manual-btn">Manual entry</button>
         </div>
-      </form>
-      <div class="status-msg" id="form-status" role="status"></div>
+        <div>
+          <button type="button" class="btn btn-secondary" id="load-saved-btn" hidden>Load saved game</button>
+        </div>
+      </div>
+
+      <p class="meta-line" id="import-meta" hidden></p>
+
+      <div class="warn-banner" id="placement-warning" role="alert" hidden>
+        <strong>Incomplete recording detected:</strong> One or more rows have an empty placement ("-" in the FNPR file). The recorder must stay in the match until it ends (dying and spectating is fine). Fill in the missing placements below before saving.
+      </div>
+
+      <div id="preview-section" hidden>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Replay Players</th>
+                <th>Registered Team</th>
+                <th class="num">Placement</th>
+                <th class="num">Kills</th>
+                <th class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody id="preview-body"></tbody>
+          </table>
+        </div>
+
+        <div class="missing-box" id="missing-box" hidden>
+          <p class="missing-title" id="missing-title">Registered teams missing from preview</p>
+          <div class="missing-list" id="missing-list"></div>
+        </div>
+
+        <div class="actions-row">
+          <button type="button" class="btn" id="save-game-btn">Save game</button>
+          <button type="button" class="btn btn-secondary" id="add-row-btn">Add blank row</button>
+        </div>
+      </div>
+
+      <div class="status-msg" id="game-status" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card" id="list-card" hidden>
-      <h2>Active Admin Overrides</h2>
+    <section class="card" id="teams-card" hidden>
+      <h2 id="teams-heading">Registered Teams</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Game</th>
+              <th>#</th>
               <th>Team</th>
-              <th class="num">Placement</th>
-              <th class="num">Kills</th>
+              <th>Epic Names</th>
+              <th>Discord</th>
               <th class="num">Action</th>
             </tr>
           </thead>
-          <tbody id="overrides-body">
-            <tr><td colspan="5" class="empty-state">No overrides yet.</td></tr>
+          <tbody id="teams-body">
+            <tr><td colspan="5" class="empty-state">No teams registered yet.</td></tr>
           </tbody>
         </table>
       </div>
+      <div class="status-msg" id="teams-status" role="status" aria-live="polite"></div>
     </section>
   </main>
 
@@ -95,20 +126,37 @@
     const STORAGE_KEY = 'chsefn_admin_password';
 
     const authCard = document.getElementById('auth-card');
-    const overrideCard = document.getElementById('override-card');
-    const listCard = document.getElementById('list-card');
+    const importCard = document.getElementById('import-card');
+    const teamsCard = document.getElementById('teams-card');
     const logoutBtn = document.getElementById('logout-btn');
     const authForm = document.getElementById('auth-form');
     const passwordInput = document.getElementById('admin-password');
     const authStatus = document.getElementById('auth-status');
 
-    const resultForm = document.getElementById('result-form');
-    const teamSelect = document.getElementById('team-select');
-    const gameInput = document.getElementById('game-input');
-    const placementInput = document.getElementById('placement-input');
-    const killsInput = document.getElementById('kills-input');
-    const formStatus = document.getElementById('form-status');
-    const overridesBody = document.getElementById('overrides-body');
+    const gameSelect = document.getElementById('game-select');
+    const fnprFileInput = document.getElementById('fnpr-file');
+    const manualBtn = document.getElementById('manual-btn');
+    const loadSavedBtn = document.getElementById('load-saved-btn');
+    const importMeta = document.getElementById('import-meta');
+    const placementWarning = document.getElementById('placement-warning');
+    const previewSection = document.getElementById('preview-section');
+    const previewBody = document.getElementById('preview-body');
+    const missingBox = document.getElementById('missing-box');
+    const missingTitle = document.getElementById('missing-title');
+    const missingList = document.getElementById('missing-list');
+    const saveGameBtn = document.getElementById('save-game-btn');
+    const addRowBtn = document.getElementById('add-row-btn');
+    const gameStatus = document.getElementById('game-status');
+
+    const teamsHeading = document.getElementById('teams-heading');
+    const teamsBody = document.getElementById('teams-body');
+    const teamsStatus = document.getElementById('teams-status');
+
+    let registeredTeams = [];
+    let savedResults = [];
+    let totalGames = 6;
+    let maxTeams = 32;
+    let previewRows = [];
 
     function getPassword() {
       return sessionStorage.getItem(STORAGE_KEY) || '';
@@ -121,9 +169,22 @@
 
     function setUnlocked(unlocked) {
       authCard.hidden = unlocked;
-      overrideCard.hidden = !unlocked;
-      listCard.hidden = !unlocked;
+      importCard.hidden = !unlocked;
+      teamsCard.hidden = !unlocked;
       logoutBtn.hidden = !unlocked;
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = String(text);
+      return node;
+    }
+
+    function handleAuthLoss() {
+      sessionStorage.removeItem(STORAGE_KEY);
+      setUnlocked(false);
+      setStatus(authStatus, 'Session expired or password changed.', 'err');
     }
 
     async function api(url, options = {}) {
@@ -141,71 +202,209 @@
       return data;
     }
 
-    function el(tag, className, text) {
-      const node = document.createElement(tag);
-      if (className) node.className = className;
-      if (text !== undefined) node.textContent = String(text);
-      return node;
+    function updateLoadSavedButton() {
+      const game = Number(gameSelect.value);
+      const count = savedResults.filter((r) => r.game === game).length;
+      loadSavedBtn.hidden = count === 0;
+      loadSavedBtn.textContent = `Load saved (${count})`;
     }
 
-    async function refreshAdminData() {
-      const data = await api('/api/admin/results');
-      gameInput.max = String(data.games);
-      if (!gameInput.value) gameInput.value = '1';
-
-      const prevTeam = teamSelect.value;
-      teamSelect.replaceChildren();
-      if (!data.teams.length) {
-        const opt = el('option', '', 'No teams synced yet');
-        opt.value = '';
-        teamSelect.appendChild(opt);
-      } else {
-        for (const team of data.teams) {
-          const opt = el('option', '', `${team.name} (${team.players.join(' & ') || team.id})`);
-          opt.value = team.id;
-          teamSelect.appendChild(opt);
-        }
-        if (prevTeam && data.teams.some((t) => t.id === prevTeam)) {
-          teamSelect.value = prevTeam;
-        }
+    function renderGameSelector() {
+      const prev = gameSelect.value || '1';
+      gameSelect.replaceChildren();
+      for (let g = 1; g <= totalGames; g += 1) {
+        const savedCount = savedResults.filter((r) => r.game === g).length;
+        const label = savedCount > 0 ? `Game ${g} (${savedCount} saved)` : `Game ${g}`;
+        const opt = el('option', '', label);
+        opt.value = String(g);
+        gameSelect.appendChild(opt);
       }
+      gameSelect.value = Number(prev) >= 1 && Number(prev) <= totalGames ? prev : '1';
+      updateLoadSavedButton();
+    }
 
-      const teamNames = new Map(data.teams.map((t) => [t.id, t.name]));
-      overridesBody.replaceChildren();
-      if (!data.overrides.length) {
-        const tr = document.createElement('tr');
-        const td = el('td', 'empty-state', 'No active admin overrides.');
-        td.colSpan = 5;
-        tr.appendChild(td);
-        overridesBody.appendChild(tr);
+    function updatePlacementWarning() {
+      const hasMissingPlacement = previewRows.some(
+        (row) => row.placement === '' || row.placement === null || row.placement === undefined
+      );
+      placementWarning.hidden = !hasMissingPlacement;
+    }
+
+    function renderMissingTeams() {
+      const selectedIds = new Set(
+        previewRows.map((r) => r.teamId).filter((id) => Number.isInteger(id))
+      );
+      const missing = registeredTeams.filter((t) => !selectedIds.has(t.id));
+
+      missingList.replaceChildren();
+      if (!missing.length) {
+        missingBox.hidden = true;
         return;
       }
 
-      for (const row of data.overrides) {
+      missingBox.hidden = false;
+      missingTitle.textContent = `Registered teams missing from preview (${missing.length})`;
+      for (const team of missing) {
+        const chip = el('span', 'missing-chip');
+        chip.appendChild(el('span', '', `${team.name} (${team.player1} & ${team.player2})`));
+        const addBtn = el('button', '', '+ Add');
+        addBtn.type = 'button';
+        addBtn.setAttribute('aria-label', `Add ${team.name} to preview`);
+        addBtn.addEventListener('click', () => {
+          previewRows.push({
+            teamId: team.id,
+            placement: '',
+            kills: '',
+            playersText: 'Added manually',
+            reason: null,
+          });
+          renderPreview();
+        });
+        chip.appendChild(addBtn);
+        missingList.appendChild(chip);
+      }
+    }
+
+    function renderPreview() {
+      previewSection.hidden = previewRows.length === 0;
+      previewBody.replaceChildren();
+
+      previewRows.forEach((row, index) => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', '', `Game ${row.game}`));
-        tr.appendChild(el('td', '', teamNames.get(row.teamId) || row.teamId));
-        tr.appendChild(el('td', 'num', `#${row.placement}`));
-        tr.appendChild(el('td', 'num', row.kills));
+        if (row.teamId === null) tr.className = 'row-unmatched';
+
+        const playersTd = document.createElement('td');
+        playersTd.appendChild(el('div', '', row.playersText));
+        if (row.teamId === null && row.reason) {
+          playersTd.appendChild(el('div', 'match-reason', row.reason));
+        }
+        tr.appendChild(playersTd);
+
+        const teamTd = document.createElement('td');
+        const select = el('select', 'cell-input');
+        select.setAttribute('aria-label', `Registered team for row ${index + 1}`);
+        const skipOpt = el('option', '', '— Skip / Unmatched —');
+        skipOpt.value = '';
+        select.appendChild(skipOpt);
+
+        for (const team of registeredTeams) {
+          const opt = el('option', '', `${team.name} (${team.player1} & ${team.player2})`);
+          opt.value = String(team.id);
+          select.appendChild(opt);
+        }
+        select.value = row.teamId !== null ? String(row.teamId) : '';
+        select.addEventListener('change', () => {
+          row.teamId = select.value ? Number(select.value) : null;
+          tr.className = row.teamId === null ? 'row-unmatched' : '';
+          renderMissingTeams();
+        });
+        teamTd.appendChild(select);
+        tr.appendChild(teamTd);
+
+        const placeTd = el('td', 'num');
+        const placeInput = el('input', 'cell-input cell-num');
+        placeInput.type = 'number';
+        placeInput.min = '1';
+        placeInput.max = '100';
+        placeInput.step = '1';
+        placeInput.placeholder = '-';
+        placeInput.setAttribute('aria-label', `Placement for row ${index + 1}`);
+        placeInput.value = row.placement === null || row.placement === undefined ? '' : String(row.placement);
+        placeInput.addEventListener('input', () => {
+          row.placement = placeInput.value.trim();
+          updatePlacementWarning();
+        });
+        placeTd.appendChild(placeInput);
+        tr.appendChild(placeTd);
+
+        const killsTd = el('td', 'num');
+        const killsInput = el('input', 'cell-input cell-num');
+        killsInput.type = 'number';
+        killsInput.min = '0';
+        killsInput.step = '1';
+        killsInput.placeholder = '0';
+        killsInput.setAttribute('aria-label', `Kills for row ${index + 1}`);
+        killsInput.value = row.kills === null || row.kills === undefined ? '' : String(row.kills);
+        killsInput.addEventListener('input', () => {
+          row.kills = killsInput.value.trim();
+        });
+        killsTd.appendChild(killsInput);
+        tr.appendChild(killsTd);
+
+        const actionTd = el('td', 'num');
+        const removeBtn = el('button', 'btn btn-danger', 'Remove');
+        removeBtn.type = 'button';
+        removeBtn.addEventListener('click', () => {
+          previewRows.splice(index, 1);
+          renderPreview();
+        });
+        actionTd.appendChild(removeBtn);
+        tr.appendChild(actionTd);
+
+        previewBody.appendChild(tr);
+      });
+
+      updatePlacementWarning();
+      renderMissingTeams();
+    }
+
+    function renderTeamsTable() {
+      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})`;
+      teamsBody.replaceChildren();
+
+      if (!registeredTeams.length) {
+        const tr = document.createElement('tr');
+        const td = el('td', 'empty-state', 'No teams registered yet.');
+        td.colSpan = 5;
+        tr.appendChild(td);
+        teamsBody.appendChild(tr);
+        return;
+      }
+
+      registeredTeams.forEach((team, idx) => {
+        const tr = document.createElement('tr');
+        tr.appendChild(el('td', '', idx + 1));
+        tr.appendChild(el('td', 'team-name', team.name));
+        tr.appendChild(el('td', '', `${team.player1} & ${team.player2}`));
+        tr.appendChild(el('td', '', team.discord));
 
         const actionTd = el('td', 'num');
         const delBtn = el('button', 'btn btn-danger', 'Delete');
         delBtn.type = 'button';
         delBtn.addEventListener('click', async () => {
-          setStatus(formStatus, '');
+          if (!confirm(`Delete team "${team.name}" and all of its recorded game results?`)) {
+            return;
+          }
+          setStatus(teamsStatus, '');
           try {
-            const qs = new URLSearchParams({ game: String(row.game), teamId: row.teamId });
-            await api(`/api/admin/results?${qs}`, { method: 'DELETE' });
-            setStatus(formStatus, `Deleted override for Game ${row.game}.`, 'ok');
+            const qs = new URLSearchParams({ id: String(team.id) });
+            await api(`/api/admin/teams?${qs}`, { method: 'DELETE' });
+            previewRows = previewRows.map((r) =>
+              r.teamId === team.id ? { ...r, teamId: null, reason: 'Team was deleted' } : r
+            );
+            setStatus(teamsStatus, `Deleted team "${team.name}".`, 'ok');
             await refreshAdminData();
+            if (previewRows.length) renderPreview();
           } catch (err) {
-            setStatus(formStatus, err.message, 'err');
+            if (err.status === 401) return handleAuthLoss();
+            setStatus(teamsStatus, err.message, 'err');
           }
         });
         actionTd.appendChild(delBtn);
         tr.appendChild(actionTd);
-        overridesBody.appendChild(tr);
-      }
+
+        teamsBody.appendChild(tr);
+      });
+    }
+
+    async function refreshAdminData() {
+      const data = await api('/api/admin/teams');
+      registeredTeams = data.teams;
+      savedResults = data.results;
+      totalGames = data.games;
+      maxTeams = data.maxTeams;
+      renderGameSelector();
+      renderTeamsTable();
     }
 
     async function unlockWithPassword(password) {
@@ -229,35 +428,156 @@
 
     logoutBtn.addEventListener('click', () => {
       sessionStorage.removeItem(STORAGE_KEY);
+      previewRows = [];
+      renderPreview();
       setUnlocked(false);
-      setStatus(formStatus, '');
+      setStatus(gameStatus, '');
+      setStatus(teamsStatus, '');
     });
 
-    resultForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setStatus(formStatus, '');
-      const payload = {
-        teamId: teamSelect.value,
-        game: Number(gameInput.value),
-        placement: Number(placementInput.value),
-        kills: Number(killsInput.value),
+    gameSelect.addEventListener('change', () => {
+      updateLoadSavedButton();
+    });
+
+    fnprFileInput.addEventListener('change', () => {
+      const file = fnprFileInput.files?.[0];
+      if (!file) return;
+      setStatus(gameStatus, 'Reading and matching FNPR file…');
+
+      const reader = new FileReader();
+      reader.onerror = () => {
+        setStatus(gameStatus, 'Could not read the selected file.', 'err');
       };
-      try {
-        await api('/api/admin/results', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        setStatus(formStatus, `Saved Game ${payload.game} override.`, 'ok');
-        await refreshAdminData();
-      } catch (err) {
-        if (err.status === 401) {
-          sessionStorage.removeItem(STORAGE_KEY);
-          setUnlocked(false);
-          setStatus(authStatus, 'Session expired or password changed.', 'err');
+      reader.onload = async () => {
+        try {
+          const data = await api('/api/admin/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ html: String(reader.result || '') }),
+          });
+
+          const metaParts = [];
+          if (data.mode) metaParts.push(`Mode: ${data.mode}`);
+          if (data.sessionId) metaParts.push(`SessionID: ${data.sessionId}`);
+          metaParts.push(`${data.rows.length} human team row(s) found`);
+          importMeta.textContent = metaParts.join(' · ');
+          importMeta.hidden = false;
+
+          previewRows = data.rows.map((row) => ({
+            teamId: row.teamId,
+            placement: row.placement === null ? '' : row.placement,
+            kills: row.kills,
+            playersText: row.players
+              .filter((p) => !p.bot)
+              .map((p) => `(${p.kills}) ${p.name}`)
+              .join(', '),
+            reason: row.reason,
+          }));
+
+          renderPreview();
+          setStatus(
+            gameStatus,
+            `Loaded ${file.name}. Review matches below and click "Save game".`,
+            'ok'
+          );
+        } catch (err) {
+          if (err.status === 401) return handleAuthLoss();
+          setStatus(gameStatus, err.message, 'err');
+        } finally {
+          fnprFileInput.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    manualBtn.addEventListener('click', () => {
+      setStatus(gameStatus, '');
+      importMeta.hidden = true;
+      if (!registeredTeams.length) {
+        setStatus(gameStatus, 'No teams are registered yet.', 'err');
+        return;
+      }
+      previewRows = registeredTeams.map((team) => ({
+        teamId: team.id,
+        placement: '',
+        kills: '',
+        playersText: 'Manual entry',
+        reason: null,
+      }));
+      renderPreview();
+    });
+
+    loadSavedBtn.addEventListener('click', () => {
+      setStatus(gameStatus, '');
+      importMeta.hidden = true;
+      const game = Number(gameSelect.value);
+      const rows = savedResults.filter((r) => r.game === game);
+      previewRows = rows.map((r) => ({
+        teamId: r.teamId,
+        placement: r.placement,
+        kills: r.kills,
+        playersText: `Saved Game ${game}`,
+        reason: null,
+      }));
+      renderPreview();
+    });
+
+    addRowBtn.addEventListener('click', () => {
+      previewRows.push({
+        teamId: null,
+        placement: '',
+        kills: '',
+        playersText: 'Manual entry',
+        reason: 'Select a registered team',
+      });
+      renderPreview();
+    });
+
+    saveGameBtn.addEventListener('click', async () => {
+      setStatus(gameStatus, '');
+      const game = Number(gameSelect.value);
+      const results = [];
+
+      for (let i = 0; i < previewRows.length; i += 1) {
+        const row = previewRows[i];
+        if (row.teamId === null) continue;
+
+        const placement = Number(row.placement);
+        const kills = Number(row.kills);
+        if (row.placement === '' || !Number.isInteger(placement) || placement < 1 || placement > 100) {
+          setStatus(gameStatus, `Row ${i + 1}: enter a valid placement (1–100).`, 'err');
           return;
         }
-        setStatus(formStatus, err.message, 'err');
+        if (row.kills === '' || !Number.isInteger(kills) || kills < 0) {
+          setStatus(gameStatus, `Row ${i + 1}: enter valid kills (0 or more).`, 'err');
+          return;
+        }
+        results.push({ teamId: row.teamId, placement, kills });
+      }
+
+      if (!results.length) {
+        setStatus(gameStatus, 'Assign at least one registered team before saving.', 'err');
+        return;
+      }
+
+      saveGameBtn.disabled = true;
+      try {
+        const data = await api(`/api/admin/games/${game}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ results }),
+        });
+        setStatus(
+          gameStatus,
+          `Saved ${data.saved} team result(s) for Game ${data.game}. Leaderboard updated live.`,
+          'ok'
+        );
+        await refreshAdminData();
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        setStatus(gameStatus, err.message, 'err');
+      } finally {
+        saveGameBtn.disabled = false;
       }
     });
 
