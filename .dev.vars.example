@@ -1,2 +1,3 @@
 ADMIN_PASSWORD=change-me-before-deploy
 DISCORD_BOT_TOKEN=replace-with-discord-bot-token
+FORTNITE_API_KEY=replace-with-fortnite-api-key

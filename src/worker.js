@@ -1,10 +1,13 @@
 import { createDb } from './db.js';
 import { createDiscord } from './discord.js';
+import { createEpic } from './epic.js';
 import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { leaderboard } from './scoring.js';
 import {
   validateDiscordMembers,
+  validateEpicName,
+  validateEpicPlayers,
   validateGameResults,
   validateRegistration,
 } from './validation.js';
@@ -129,6 +132,13 @@ function createDiscordClient(env) {
   });
 }
 
+function createEpicClient(env) {
+  return createEpic({
+    apiKey: env.FORTNITE_API_KEY,
+    fetch: globalThis.fetch,
+  });
+}
+
 function discordFailureResponse(err) {
   console.error('[worker] Discord API error:', {
     status: err?.status,
@@ -137,6 +147,17 @@ function discordFailureResponse(err) {
   });
   return jsonResponse(503, {
     error: 'Could not check Discord right now. Try again in a minute.',
+  });
+}
+
+function epicFailureResponse(err) {
+  console.error('[worker] Epic API error:', {
+    status: err?.status,
+    message: err?.message,
+    body: err?.body,
+  });
+  return jsonResponse(503, {
+    error: 'Could not check Epic accounts right now. Try again in a minute.',
   });
 }
 
@@ -157,6 +178,33 @@ async function handleApiRequest(request, env, url) {
     });
   }
 
+  if (pathname === '/api/epic-lookup') {
+    if (method !== 'GET') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+    const nameCheck = validateEpicName(url.searchParams.get('name'));
+    if (!nameCheck.ok) {
+      return jsonResponse(nameCheck.status, { error: nameCheck.error });
+    }
+
+    const epic = createEpicClient(env);
+    let account;
+    try {
+      account = await epic.findAccount(nameCheck.value);
+    } catch (err) {
+      return epicFailureResponse(err);
+    }
+
+    if (!account) {
+      return jsonResponse(200, { found: false });
+    }
+    return jsonResponse(200, {
+      found: true,
+      name: account.name,
+      platform: account.platform,
+    });
+  }
+
   if (pathname === '/api/register') {
     if (method !== 'POST') {
       return jsonResponse(405, { error: 'Method Not Allowed' });
@@ -174,16 +222,50 @@ async function handleApiRequest(request, env, url) {
       return jsonResponse(check.status, { error: check.error });
     }
 
+    const epic = createEpicClient(env);
     const discord = createDiscordClient(env);
-    let member1;
-    let member2;
-    try {
-      [member1, member2] = await Promise.all([
-        discord.findMember(check.value.discord1),
-        discord.findMember(check.value.discord2),
-      ]);
-    } catch (err) {
-      return discordFailureResponse(err);
+    const [epic1Res, epic2Res, member1Res, member2Res] = await Promise.allSettled([
+      epic.findAccount(check.value.player1),
+      epic.findAccount(check.value.player2),
+      discord.findMember(check.value.discord1),
+      discord.findMember(check.value.discord2),
+    ]);
+
+    if (epic1Res.status === 'rejected') {
+      return epicFailureResponse(epic1Res.reason);
+    }
+    if (epic2Res.status === 'rejected') {
+      return epicFailureResponse(epic2Res.reason);
+    }
+    if (member1Res.status === 'rejected') {
+      return discordFailureResponse(member1Res.reason);
+    }
+    if (member2Res.status === 'rejected') {
+      return discordFailureResponse(member2Res.reason);
+    }
+
+    const epic1 = epic1Res.value;
+    const epic2 = epic2Res.value;
+    const member1 = member1Res.value;
+    const member2 = member2Res.value;
+
+    const missingEpic = [];
+    if (!epic1) missingEpic.push(check.value.player1);
+    if (!epic2) missingEpic.push(check.value.player2);
+    if (missingEpic.length > 0) {
+      const error =
+        missingEpic.length === 1
+          ? `Epic account "${missingEpic[0]}" not found. Check the spelling.`
+          : `Epic accounts "${missingEpic[0]}" and "${missingEpic[1]}" not found. Check the spelling.`;
+      return jsonResponse(400, {
+        error,
+        code: 'EPIC_NOT_FOUND',
+      });
+    }
+
+    const epicCheck = validateEpicPlayers(epic1.name, epic2.name, existingTeams);
+    if (!epicCheck.ok) {
+      return jsonResponse(epicCheck.status, { error: epicCheck.error });
     }
 
     const missing = [];
@@ -220,8 +302,8 @@ async function handleApiRequest(request, env, url) {
     try {
       created = await db.addTeam({
         name: check.value.name,
-        player1: check.value.player1,
-        player2: check.value.player2,
+        player1: epic1.name,
+        player2: epic2.name,
         discord1: member1.username,
         discord1Id: member1.id,
         discord2: member2.username,

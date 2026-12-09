@@ -23,6 +23,7 @@ function makeEnv(d1, adminPassword = 'test-admin-secret') {
     DISCORD_BOT_TOKEN: 'test-bot-token',
     DISCORD_GUILD_ID: GUILD_ID,
     DISCORD_PARTICIPANT_ROLE_ID: ROLE_ID,
+    FORTNITE_API_KEY: 'test-fortnite-key',
   };
 }
 
@@ -42,58 +43,120 @@ function createDiscordFetchStub({
   onSearch,
   onAddRole,
   onRemoveRole,
+  epicAccounts,
+  onEpicLookup,
 } = {}) {
   const addedRoles = [];
   const removedRoles = [];
+  const epicCalls = [];
 
   const stubFetch = async (url, init = {}) => {
     const parsed = new URL(url);
-    assert.equal(init.headers?.Authorization, 'Bot test-bot-token');
 
-    if (
-      init.method === 'GET' &&
-      parsed.pathname === `/api/v10/guilds/${GUILD_ID}/members/search`
-    ) {
-      const query = parsed.searchParams.get('query') || '';
-      if (onSearch) {
-        const custom = await onSearch(query);
+    if (parsed.hostname === 'fortnite-api.com') {
+      assert.equal(init.method, 'GET');
+      assert.equal(init.headers?.Authorization, 'test-fortnite-key');
+      assert.equal(parsed.pathname, '/v2/stats/br/v2');
+      assert.equal(parsed.searchParams.get('timeWindow'), 'lifetime');
+      const name = parsed.searchParams.get('name') || '';
+      const accountType = parsed.searchParams.get('accountType') || '';
+      epicCalls.push({ name, accountType });
+
+      if (onEpicLookup) {
+        const custom = await onEpicLookup(name, accountType);
         if (custom) return custom;
       }
-      const matches = members
-        .filter((m) => m.username.toLowerCase().startsWith(query.toLowerCase()))
-        .map((m) => ({ user: { id: m.id, username: m.username } }));
-      return new Response(JSON.stringify(matches), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+
+      if (epicAccounts) {
+        const match = epicAccounts.find(
+          (a) =>
+            a.query.toLowerCase() === name.toLowerCase() &&
+            (a.platform || 'epic') === accountType
+        );
+        if (!match) {
+          return new Response(
+            JSON.stringify({ status: 404, error: 'the requested account does not exist' }),
+            { status: 404, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (match.private) {
+          return new Response(JSON.stringify({ status: 403, error: 'stats are private' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            data: { account: { id: match.id || `id-${match.name}`, name: match.name } },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (accountType === 'epic') {
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            data: { account: { id: `epic-${name}`, name } },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ status: 404, error: 'the requested account does not exist' }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } }
+      );
     }
 
-    const roleMatch = parsed.pathname.match(
-      new RegExp(`^/api/v10/guilds/${GUILD_ID}/members/([^/]+)/roles/${ROLE_ID}$`)
-    );
-    if (roleMatch && init.method === 'PUT') {
-      const userId = decodeURIComponent(roleMatch[1]);
-      if (onAddRole) {
-        const custom = await onAddRole(userId);
-        if (custom) return custom;
+    if (parsed.hostname === 'discord.com') {
+      assert.equal(init.headers?.Authorization, 'Bot test-bot-token');
+
+      if (
+        init.method === 'GET' &&
+        parsed.pathname === `/api/v10/guilds/${GUILD_ID}/members/search`
+      ) {
+        const query = parsed.searchParams.get('query') || '';
+        if (onSearch) {
+          const custom = await onSearch(query);
+          if (custom) return custom;
+        }
+        const matches = members
+          .filter((m) => m.username.toLowerCase().startsWith(query.toLowerCase()))
+          .map((m) => ({ user: { id: m.id, username: m.username } }));
+        return new Response(JSON.stringify(matches), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
-      addedRoles.push(userId);
-      return new Response(null, { status: 204 });
-    }
-    if (roleMatch && init.method === 'DELETE') {
-      const userId = decodeURIComponent(roleMatch[1]);
-      if (onRemoveRole) {
-        const custom = await onRemoveRole(userId);
-        if (custom) return custom;
+
+      const roleMatch = parsed.pathname.match(
+        new RegExp(`^/api/v10/guilds/${GUILD_ID}/members/([^/]+)/roles/${ROLE_ID}$`)
+      );
+      if (roleMatch && init.method === 'PUT') {
+        const userId = decodeURIComponent(roleMatch[1]);
+        if (onAddRole) {
+          const custom = await onAddRole(userId);
+          if (custom) return custom;
+        }
+        addedRoles.push(userId);
+        return new Response(null, { status: 204 });
       }
-      removedRoles.push(userId);
-      return new Response(null, { status: 204 });
+      if (roleMatch && init.method === 'DELETE') {
+        const userId = decodeURIComponent(roleMatch[1]);
+        if (onRemoveRole) {
+          const custom = await onRemoveRole(userId);
+          if (custom) return custom;
+        }
+        removedRoles.push(userId);
+        return new Response(null, { status: 204 });
+      }
     }
 
     throw new Error(`Unexpected fetch call: ${init.method} ${url}`);
   };
 
-  return { stubFetch, addedRoles, removedRoles };
+  return { stubFetch, addedRoles, removedRoles, epicCalls };
 }
 
 async function withStubbedFetch(stubFetch, fn) {
@@ -539,6 +602,242 @@ test('worker enforces 16 KB body limit and rejects missing ADMIN_PASSWORD', asyn
       makeEnv(d1, '')
     );
     assert.equal(noSecretRes.status, 401);
+  } finally {
+    d1.close();
+  }
+});
+
+test('GET /api/epic-lookup returns found, not-found, invalid 400, and 503 on Epic API error', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  let forceError = false;
+  const { stubFetch } = createDiscordFetchStub({
+    epicAccounts: [
+      { query: 'tfue', name: 'Tfue', platform: 'epic', id: 'secret-epic-id-1' },
+      { query: 'psn_guy', name: 'PSN_Guy', platform: 'psn', id: 'secret-psn-id-2' },
+    ],
+    onEpicLookup: () => {
+      if (forceError) {
+        return new Response('Upstream error', { status: 500 });
+      }
+      return null;
+    },
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      // Found on Epic: returns canonical name + platform, never exposes id
+      const foundRes = await worker.fetch(apiRequest('/api/epic-lookup?name=tfue'), env);
+      assert.equal(foundRes.status, 200);
+      assert.equal(foundRes.headers.get('cache-control'), 'no-store');
+      const foundBody = await foundRes.json();
+      assert.deepEqual(foundBody, { found: true, name: 'Tfue', platform: 'epic' });
+      assert.equal('id' in foundBody, false);
+
+      // Found via PSN fallback
+      const psnRes = await worker.fetch(apiRequest('/api/epic-lookup?name=psn_guy'), env);
+      assert.equal(psnRes.status, 200);
+      assert.deepEqual(await psnRes.json(), { found: true, name: 'PSN_Guy', platform: 'psn' });
+
+      // Not found
+      const missingRes = await worker.fetch(apiRequest('/api/epic-lookup?name=NoSuchPlayer'), env);
+      assert.equal(missingRes.status, 200);
+      assert.equal(missingRes.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await missingRes.json(), { found: false });
+
+      // Invalid names -> 400
+      for (const badPath of [
+        '/api/epic-lookup',
+        '/api/epic-lookup?name=ab',
+        `/api/epic-lookup?name=${'a'.repeat(17)}`,
+      ]) {
+        const badRes = await worker.fetch(apiRequest(badPath), env);
+        assert.equal(badRes.status, 400);
+      }
+
+      // Wrong method -> 405
+      const postRes = await worker.fetch(
+        apiRequest('/api/epic-lookup?name=tfue', { method: 'POST' }),
+        env
+      );
+      assert.equal(postRes.status, 405);
+
+      // Epic API failure -> 503
+      forceError = true;
+      const errRes = await worker.fetch(apiRequest('/api/epic-lookup?name=tfue'), env);
+      assert.equal(errRes.status, 503);
+      assert.equal(errRes.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(await errRes.json(), {
+        error: 'Could not check Epic accounts right now. Try again in a minute.',
+      });
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('POST /api/register stores canonical Epic names and enforces canonical duplicate checks', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '501', username: 'canon_p1' },
+      { id: '502', username: 'canon_p2' },
+      { id: '503', username: 'canon_p3' },
+      { id: '504', username: 'canon_p4' },
+    ],
+    epicAccounts: [
+      { query: 'desertfalcon!', name: 'DesertFalcon!', platform: 'epic' },
+      { query: 'psn_sandstorm', name: 'SandStorm', platform: 'psn' },
+      { query: 'alias_for_falcon', name: 'DesertFalcon!', platform: 'xbl' },
+      { query: 'fresh_partner', name: 'FreshPartner', platform: 'epic' },
+    ],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const reg = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Canonical Duo',
+            player1: 'desertfalcon!',
+            player2: 'psn_sandstorm',
+            discord1: 'canon_p1',
+            discord2: 'canon_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(reg.status, 201);
+      const { team } = await reg.json();
+      assert.equal(team.player1, 'DesertFalcon!');
+      assert.equal(team.player2, 'SandStorm');
+
+      const teamsRes = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teamsRes.teams[0].player1, 'DesertFalcon!');
+      assert.equal(teamsRes.teams[0].player2, 'SandStorm');
+      assert.deepEqual([...addedRoles].sort(), ['501', '502']);
+
+      // Different typed alias that resolves to already-registered canonical Epic name is rejected
+      const dupCanon = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Sneaky Duo',
+            player1: 'alias_for_falcon',
+            player2: 'fresh_partner',
+            discord1: 'canon_p3',
+            discord2: 'canon_p4',
+          },
+        }),
+        env
+      );
+      assert.equal(dupCanon.status, 400);
+      const dupBody = await dupCanon.json();
+      assert.match(dupBody.error, /DesertFalcon!/);
+      assert.equal(addedRoles.length, 2);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('POST /api/register rejects unknown Epic names with 400, stores nothing, and adds no Discord roles', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '601', username: 'epic_miss_p1' },
+      { id: '602', username: 'epic_miss_p2' },
+    ],
+    epicAccounts: [{ query: 'RealPlayer', name: 'RealPlayer', platform: 'epic' }],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      // Single unknown Epic account
+      const oneMissing = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Typo Duo',
+            player1: 'RealPlayer',
+            player2: 'GhostPlayer99',
+            discord1: 'epic_miss_p1',
+            discord2: 'epic_miss_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(oneMissing.status, 400);
+      const oneBody = await oneMissing.json();
+      assert.equal(oneBody.error, 'Epic account "GhostPlayer99" not found. Check the spelling.');
+      assert.equal(addedRoles.length, 0);
+
+      // Both Epic accounts unknown -> names both
+      const bothMissing = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Ghost Squad',
+            player1: 'GhostOne',
+            player2: 'GhostTwo',
+            discord1: 'epic_miss_p1',
+            discord2: 'epic_miss_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(bothMissing.status, 400);
+      const bothBody = await bothMissing.json();
+      assert.match(bothBody.error, /GhostOne/);
+      assert.match(bothBody.error, /GhostTwo/);
+      assert.equal(addedRoles.length, 0);
+
+      const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teams.count, 0);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('POST /api/register returns 503, stores nothing, and adds no roles when Epic API returns 500', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '701', username: 'epic_err_p1' },
+      { id: '702', username: 'epic_err_p2' },
+    ],
+    onEpicLookup: () => new Response('Fortnite API outage', { status: 500 }),
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const res = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Epic Outage Duo',
+            player1: 'AlphaOne',
+            player2: 'BetaTwo',
+            discord1: 'epic_err_p1',
+            discord2: 'epic_err_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), {
+        error: 'Could not check Epic accounts right now. Try again in a minute.',
+      });
+      assert.equal(addedRoles.length, 0);
+
+      const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teams.count, 0);
+    });
   } finally {
     d1.close();
   }

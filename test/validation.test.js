@@ -5,6 +5,8 @@ import { RULES } from '../src/rules.js';
 import {
   normalizeDiscordUsername,
   validateDiscordMembers,
+  validateEpicName,
+  validateEpicPlayers,
   validateGameResults,
   validateRegistration,
 } from '../src/validation.js';
@@ -238,6 +240,20 @@ test('validateDiscordMembers rejects duplicate Discord user IDs across existing 
     ).status,
     400
   );
+});
+
+test('validateEpicName and validateEpicPlayers enforce length and canonical duplicates', () => {
+  assert.deepEqual(validateEpicName('  Tfue  '), { ok: true, value: 'Tfue' });
+  assert.equal(validateEpicName('').status, 400);
+  assert.equal(validateEpicName('ab').status, 400);
+  assert.equal(validateEpicName('a'.repeat(17)).status, 400);
+  assert.equal(validateEpicName(null).status, 400);
+
+  const existing = [{ id: 1, name: 'Falcons', player1: 'DesertFalcon!', player2: 'SandStorm' }];
+  assert.equal(validateEpicPlayers('FreshOne', 'FreshTwo', existing).ok, true);
+  assert.equal(validateEpicPlayers('Same', 's\u0430me', existing).status, 400);
+  assert.equal(validateEpicPlayers('desertfalcon!', 'FreshTwo', existing).status, 400);
+  assert.equal(validateEpicPlayers('FreshOne', 'sandstorm', existing).status, 400);
 });
 
 test('validateGameResults checks game range, team uniqueness, placement uniqueness, and kills', () => {

@@ -122,7 +122,7 @@
           </div>
 
           <p class="section-sub" id="mode-label">
-            CHSE Duos Reload Cup, free Middle East Fortnite tournament. Enter exact Epic Games display names so replay results match automatically.
+            CHSE Duos Reload Cup, free Middle East Fortnite tournament. Enter each player’s in-game display name — we check both against Epic Games so replay results match automatically.
           </p>
 
           <div class="hero-kicker-row">
@@ -164,11 +164,18 @@
             </div>
             <div class="form-field">
               <label for="player1">Player 1 Epic Name</label>
-              <input id="player1" name="player1" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" placeholder="Exact Epic Games display name" required>
+              <div class="epic-field-wrap">
+                <input id="player1" name="player1" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" aria-describedby="epic-hint" placeholder="In-game Epic Games display name" required>
+                <div class="epic-lookup" id="player1-lookup" aria-live="polite"></div>
+              </div>
             </div>
             <div class="form-field">
               <label for="player2">Player 2 Epic Name</label>
-              <input id="player2" name="player2" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" placeholder="Exact Epic Games display name" required>
+              <div class="epic-field-wrap">
+                <input id="player2" name="player2" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" aria-describedby="epic-hint" placeholder="In-game Epic Games display name" required>
+                <div class="epic-lookup" id="player2-lookup" aria-live="polite"></div>
+              </div>
+              <span class="field-hint" id="epic-hint">Must be each player’s in-game display name. We check both accounts against Epic Games and confirm them before you can register.</span>
             </div>
             <div class="discord-req-note">
               <p class="discord-req-text">Both players must join our Discord server before registering.</p>
@@ -187,7 +194,7 @@
               <span class="field-hint" id="discord-hint">Discord usernames only (no #1234). Visible to tournament admins; both players automatically receive the Participant role.</span>
             </div>
             <div class="form-submit-row">
-              <button type="submit" class="fn-btn fn-btn-yellow fn-btn-lg" id="submit-btn">
+              <button type="submit" class="fn-btn fn-btn-yellow fn-btn-lg" id="submit-btn" disabled>
                 <svg class="fn-icon-lg" aria-hidden="true"><use href="#ico-controller"/></svg>
                 <span id="submit-btn-label">Register Team</span>
               </button>
@@ -234,8 +241,8 @@
             <div class="prematch-icon" aria-hidden="true">
               <svg><use href="#ico-controller"/></svg>
             </div>
-            <h3>Match Your Epic Spelling</h3>
-            <p>Replays are parsed with FNPR right after every match. Enter each player’s current Epic Games display name exactly.</p>
+            <h3>Verified Epic Display Names</h3>
+            <p>We verify each player’s in-game display name against Epic Games at sign-up so FNPR replay exports match your duo automatically.</p>
           </article>
 
           <article class="prematch-card">
@@ -319,12 +326,243 @@
     const modeLabel = document.getElementById('mode-label');
 
     let isFull = false;
+    let isSubmitting = false;
+
+    const PLATFORM_LABELS = {
+      epic: 'Epic',
+      psn: 'PlayStation',
+      xbl: 'Xbox',
+    };
+
+    function createEpicSlot(key, input, container) {
+      return {
+        key,
+        input,
+        container,
+        checkboxId: `${key}-confirm`,
+        state: {
+          status: 'idle',
+          checkedValue: '',
+          canonicalName: '',
+          platform: '',
+          confirmed: false,
+          requestSeq: 0,
+        },
+      };
+    }
+
+    const epicSlots = {
+      player1: createEpicSlot('player1', player1Input, document.getElementById('player1-lookup')),
+      player2: createEpicSlot('player2', player2Input, document.getElementById('player2-lookup')),
+    };
+
+    function areBothPlayersConfirmed() {
+      return (
+        epicSlots.player1.state.status === 'found' &&
+        epicSlots.player1.state.confirmed &&
+        epicSlots.player2.state.status === 'found' &&
+        epicSlots.player2.state.confirmed
+      );
+    }
+
+    function updateSubmitState() {
+      submitBtn.disabled = isFull || isSubmitting || !areBothPlayersConfirmed();
+    }
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
       if (text !== undefined) node.textContent = String(text);
       return node;
+    }
+
+    function renderEpicSlot(slot, errorDetail = '') {
+      const { container, state, checkboxId } = slot;
+      container.replaceChildren();
+
+      if (state.status === 'idle') {
+        return;
+      }
+
+      if (state.status === 'checking') {
+        const card = el('div', 'epic-card is-checking');
+        const spinner = el('span', 'epic-spinner');
+        spinner.setAttribute('aria-hidden', 'true');
+        card.append(spinner, el('p', 'epic-card-msg', 'Checking Epic account…'));
+        container.appendChild(card);
+        return;
+      }
+
+      if (state.status === 'found') {
+        const card = el('div', 'epic-card is-found');
+        const msg = el('p', 'epic-card-msg');
+        const nameEl = el('b', '', state.canonicalName);
+        nameEl.setAttribute('dir', 'auto');
+        const platformLabel = PLATFORM_LABELS[state.platform] || 'Epic';
+        msg.append('Found: ', nameEl, ` (${platformLabel}) — Is this you?`);
+        card.appendChild(msg);
+
+        const label = el('label', 'epic-confirm-label');
+        label.setAttribute('for', checkboxId);
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = checkboxId;
+        checkbox.className = 'epic-confirm-input';
+        checkbox.required = true;
+        checkbox.checked = state.confirmed;
+        checkbox.disabled = isFull;
+        checkbox.addEventListener('change', () => {
+          state.confirmed = checkbox.checked;
+          updateSubmitState();
+        });
+        label.append(checkbox, el('span', '', "Yes, that's me"));
+        card.appendChild(label);
+        container.appendChild(card);
+        return;
+      }
+
+      if (state.status === 'not_found') {
+        const card = el('div', 'epic-card is-not-found');
+        card.appendChild(
+          el(
+            'p',
+            'epic-card-msg',
+            errorDetail || `No Epic account called "${state.checkedValue}". Check the spelling.`
+          )
+        );
+        container.appendChild(card);
+        return;
+      }
+
+      if (state.status === 'error') {
+        const card = el('div', 'epic-card is-error');
+        card.appendChild(el('p', 'epic-card-msg', "Couldn't check right now, try again"));
+        const retryBtn = el('button', 'fn-btn fn-btn-ghost fn-btn-sm epic-retry-btn');
+        retryBtn.type = 'button';
+        retryBtn.disabled = isFull;
+        retryBtn.appendChild(el('span', '', 'Retry'));
+        retryBtn.addEventListener('click', () => {
+          const current = slot.input.value.trim();
+          if (current) {
+            lookupEpic(slot, current);
+          }
+        });
+        card.appendChild(retryBtn);
+        container.appendChild(card);
+      }
+    }
+
+    function resetEpicState(slot) {
+      slot.state.requestSeq += 1;
+      slot.state.status = 'idle';
+      slot.state.checkedValue = '';
+      slot.state.canonicalName = '';
+      slot.state.platform = '';
+      slot.state.confirmed = false;
+      renderEpicSlot(slot);
+      updateSubmitState();
+    }
+
+    async function lookupEpic(slot, rawName) {
+      const typed = String(rawName ?? '').trim();
+      if (!typed) {
+        resetEpicState(slot);
+        return;
+      }
+
+      const seq = slot.state.requestSeq + 1;
+      slot.state.requestSeq = seq;
+      slot.state.checkedValue = typed;
+      slot.state.canonicalName = '';
+      slot.state.platform = '';
+      slot.state.confirmed = false;
+
+      if (typed.length < 3 || typed.length > 16) {
+        slot.state.status = 'not_found';
+        renderEpicSlot(slot, 'Epic name must be between 3 and 16 characters.');
+        updateSubmitState();
+        return;
+      }
+
+      slot.state.status = 'checking';
+      renderEpicSlot(slot);
+      updateSubmitState();
+
+      try {
+        const res = await fetch(`/api/epic-lookup?name=${encodeURIComponent(typed)}`, {
+          cache: 'no-store',
+        });
+        if (slot.state.requestSeq !== seq) return;
+
+        const data = await res.json().catch(() => ({}));
+        if (slot.state.requestSeq !== seq) return;
+
+        if (res.status === 400) {
+          slot.state.status = 'not_found';
+          renderEpicSlot(slot, data.error || `No Epic account called "${typed}". Check the spelling.`);
+          updateSubmitState();
+          return;
+        }
+
+        if (!res.ok) {
+          slot.state.status = 'error';
+          renderEpicSlot(slot);
+          updateSubmitState();
+          return;
+        }
+
+        if (data.found) {
+          const canonical = typeof data.name === 'string' && data.name ? data.name : typed;
+          if (slot.input.value !== canonical) {
+            slot.input.value = canonical;
+          }
+          slot.state.status = 'found';
+          slot.state.checkedValue = canonical;
+          slot.state.canonicalName = canonical;
+          slot.state.platform = data.platform || 'epic';
+          slot.state.confirmed = false;
+          renderEpicSlot(slot);
+          updateSubmitState();
+          return;
+        }
+
+        slot.state.status = 'not_found';
+        renderEpicSlot(slot);
+        updateSubmitState();
+      } catch {
+        if (slot.state.requestSeq !== seq) return;
+        slot.state.status = 'error';
+        renderEpicSlot(slot);
+        updateSubmitState();
+      }
+    }
+
+    for (const slot of Object.values(epicSlots)) {
+      slot.input.addEventListener('input', () => {
+        resetEpicState(slot);
+      });
+
+      slot.input.addEventListener('blur', () => {
+        if (isFull) return;
+        const val = slot.input.value.trim();
+        if (!val) {
+          resetEpicState(slot);
+          return;
+        }
+        if (val === slot.state.checkedValue && slot.state.status !== 'idle') {
+          return;
+        }
+        lookupEpic(slot, val);
+      });
+
+      slot.input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const val = slot.input.value.trim();
+        if (val && (slot.state.status === 'idle' || val !== slot.state.checkedValue)) {
+          e.preventDefault();
+          lookupEpic(slot, val);
+        }
+      });
     }
 
     function createJoinDiscordButton() {
@@ -362,7 +600,10 @@
       player2Input.disabled = disabled;
       discord1Input.disabled = disabled;
       discord2Input.disabled = disabled;
-      submitBtn.disabled = disabled;
+      form.querySelectorAll('.epic-confirm-input, .epic-retry-btn').forEach((ctrl) => {
+        ctrl.disabled = disabled;
+      });
+      updateSubmitState();
     }
 
     function renderTeams(state) {
@@ -372,7 +613,7 @@
       const fillPct = Math.min(100, Math.round((teams.length / maxTeams) * 100));
 
       if (state.mode) {
-        modeLabel.textContent = `CHSE Duos Reload Cup: ${state.mode}. Enter your exact Epic Games display names so replay results match your team automatically.`;
+        modeLabel.textContent = `CHSE Duos Reload Cup: ${state.mode}. Enter each player’s in-game display name — we check both against Epic Games so replay results match automatically.`;
       }
 
       teamCountText.textContent = `${teams.length}/${maxTeams} registered`;
@@ -432,10 +673,26 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (isFull) return;
+      if (isFull || isSubmitting) return;
+
+      const pendingLookups = [];
+      for (const slot of Object.values(epicSlots)) {
+        const val = slot.input.value.trim();
+        if (val && (slot.state.status === 'idle' || val !== slot.state.checkedValue)) {
+          pendingLookups.push(lookupEpic(slot, val));
+        }
+      }
+      if (pendingLookups.length > 0) {
+        await Promise.all(pendingLookups);
+      }
+      if (!areBothPlayersConfirmed()) {
+        updateSubmitState();
+        return;
+      }
 
       setStatus('');
-      submitBtn.disabled = true;
+      isSubmitting = true;
+      updateSubmitState();
 
       const payload = {
         teamName: teamNameInput.value.trim(),
@@ -462,14 +719,19 @@
           return;
         }
         form.reset();
+        resetEpicState(epicSlots.player1);
+        resetEpicState(epicSlots.player2);
         setStatus(`Registered "${data.team.name}" successfully.`, 'ok');
         await poller.refresh();
       } catch {
         setStatus('Network error while registering. Please try again.', 'err');
       } finally {
-        if (!isFull) submitBtn.disabled = false;
+        isSubmitting = false;
+        updateSubmitState();
       }
     });
+
+    updateSubmitState();
 
     const poller = window.CHSE_SITE.createPoller({
       onData: renderTeams,

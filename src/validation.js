@@ -3,8 +3,58 @@ import { RULES } from './rules.js';
 
 const DISCORD_USERNAME_RE = /^[a-z0-9_.]{2,32}$/;
 
+export const EPIC_NAME_MIN = 3;
+export const EPIC_NAME_MAX = 16;
+
 function cleanField(value) {
   return typeof value === 'string' ? value.trim() : null;
+}
+
+export function validateEpicName(value, label = 'Epic name') {
+  const cleaned = cleanField(value);
+  if (!cleaned || cleaned.length < EPIC_NAME_MIN || cleaned.length > EPIC_NAME_MAX) {
+    return {
+      ok: false,
+      status: 400,
+      error: `${label} must be between ${EPIC_NAME_MIN} and ${EPIC_NAME_MAX} characters`,
+    };
+  }
+  return { ok: true, value: cleaned };
+}
+
+export function validateEpicPlayers(player1, player2, existingTeams) {
+  const norm1 = normalizeName(player1);
+  const norm2 = normalizeName(player2);
+  if (norm1 === norm2) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Player 1 and Player 2 must be different Epic names',
+    };
+  }
+
+  const usedPlayers = new Set();
+  for (const team of existingTeams) {
+    usedPlayers.add(normalizeName(team.player1));
+    usedPlayers.add(normalizeName(team.player2));
+  }
+
+  if (usedPlayers.has(norm1)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Epic name "${player1}" is already registered on another team`,
+    };
+  }
+  if (usedPlayers.has(norm2)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Epic name "${player2}" is already registered on another team`,
+    };
+  }
+
+  return { ok: true };
 }
 
 export function normalizeDiscordUsername(value) {
@@ -22,8 +72,8 @@ export function validateRegistration(body, existingTeams) {
   }
 
   const teamName = cleanField(body.teamName);
-  const player1 = cleanField(body.player1);
-  const player2 = cleanField(body.player2);
+  const player1Check = validateEpicName(body.player1, 'Player 1 Epic name');
+  const player2Check = validateEpicName(body.player2, 'Player 2 Epic name');
   const discord1 = normalizeDiscordUsername(body.discord1);
   const discord2 = normalizeDiscordUsername(body.discord2);
 
@@ -34,20 +84,14 @@ export function validateRegistration(body, existingTeams) {
       error: 'Team name must be between 2 and 32 characters',
     };
   }
-  if (!player1 || player1.length < 3 || player1.length > 16) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'Player 1 Epic name must be between 3 and 16 characters',
-    };
+  if (!player1Check.ok) {
+    return player1Check;
   }
-  if (!player2 || player2.length < 3 || player2.length > 16) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'Player 2 Epic name must be between 3 and 16 characters',
-    };
+  if (!player2Check.ok) {
+    return player2Check;
   }
+  const player1 = player1Check.value;
+  const player2 = player2Check.value;
   if (!discord1 || !DISCORD_USERNAME_RE.test(discord1)) {
     return {
       ok: false,
@@ -65,9 +109,7 @@ export function validateRegistration(body, existingTeams) {
     };
   }
 
-  const norm1 = normalizeName(player1);
-  const norm2 = normalizeName(player2);
-  if (norm1 === norm2) {
+  if (normalizeName(player1) === normalizeName(player2)) {
     return {
       ok: false,
       status: 400,
@@ -91,7 +133,6 @@ export function validateRegistration(body, existingTeams) {
   }
 
   const lowerTeamName = teamName.toLowerCase();
-  const usedPlayers = new Set();
   for (const team of existingTeams) {
     if (team.name.toLowerCase() === lowerTeamName) {
       return {
@@ -100,23 +141,11 @@ export function validateRegistration(body, existingTeams) {
         error: `Team name "${teamName}" is already registered`,
       };
     }
-    usedPlayers.add(normalizeName(team.player1));
-    usedPlayers.add(normalizeName(team.player2));
   }
 
-  if (usedPlayers.has(norm1)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Epic name "${player1}" is already registered on another team`,
-    };
-  }
-  if (usedPlayers.has(norm2)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Epic name "${player2}" is already registered on another team`,
-    };
+  const epicDupCheck = validateEpicPlayers(player1, player2, existingTeams);
+  if (!epicDupCheck.ok) {
+    return epicDupCheck;
   }
 
   return {

@@ -1813,7 +1813,7 @@ select {
   gap: 6px;
 }
 
-.form-field label {
+.form-field > label {
   font-family: var(--font-display);
   font-size: 1.05rem;
   letter-spacing: 0.06em;
@@ -1821,7 +1821,7 @@ select {
   color: var(--fn-ink-soft);
 }
 
-.form-field input,
+.form-field input:not([type='checkbox']),
 .fn-input,
 .fn-select {
   width: 100%;
@@ -1835,12 +1835,12 @@ select {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
-.form-field input::placeholder,
+.form-field input:not([type='checkbox'])::placeholder,
 .fn-input::placeholder {
   color: rgba(147, 180, 236, 0.62);
 }
 
-.form-field input:focus,
+.form-field input:not([type='checkbox']):focus,
 .fn-input:focus,
 .fn-select:focus {
   outline: none;
@@ -1857,6 +1857,142 @@ select {
 .field-hint {
   font-size: 0.85rem;
   color: var(--fn-ink-muted);
+}
+
+/* Epic Games Account Verification Card */
+.epic-field-wrap {
+  display: block;
+}
+
+.epic-lookup {
+  min-width: 0;
+}
+
+.epic-card {
+  margin-top: 8px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 18, 56, 0.88);
+  border: 1px solid var(--fn-border);
+  border-left-width: 4px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--fn-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.epic-card.is-checking {
+  border-color: rgba(72, 220, 255, 0.4);
+  border-left-color: var(--fn-cyan);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.epic-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(72, 220, 255, 0.28);
+  border-top-color: var(--fn-cyan);
+  flex-shrink: 0;
+  animation: epic-spin 0.7s linear infinite;
+}
+
+@keyframes epic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.epic-card.is-found {
+  border-color: rgba(46, 232, 138, 0.45);
+  border-left-color: var(--fn-live);
+  background: linear-gradient(90deg, rgba(46, 232, 138, 0.13) 0%, rgba(6, 18, 56, 0.94) 72%);
+}
+
+.epic-card.is-not-found {
+  border-color: rgba(255, 77, 97, 0.5);
+  border-left-color: var(--fn-danger);
+  background: linear-gradient(90deg, rgba(255, 77, 97, 0.14) 0%, rgba(6, 18, 56, 0.94) 72%);
+  color: #ffb8c0;
+}
+
+.epic-card.is-error {
+  border-color: rgba(255, 184, 48, 0.5);
+  border-left-color: var(--fn-warn);
+  background: linear-gradient(90deg, rgba(255, 184, 48, 0.14) 0%, rgba(6, 18, 56, 0.94) 72%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #ffe2a8;
+}
+
+.epic-card-msg {
+  margin: 0;
+  min-width: 0;
+}
+
+.epic-card-msg b {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.epic-confirm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+  padding: 6px 11px;
+  border-radius: 4px;
+  background: rgba(19, 48, 122, 0.55);
+  border: 1px solid rgba(132, 180, 255, 0.38);
+  font-family: var(--font-body);
+  font-size: 0.93rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #ffffff;
+  cursor: pointer;
+  user-select: none;
+  max-width: 100%;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.epic-confirm-label:hover {
+  background: rgba(43, 107, 255, 0.34);
+  border-color: rgba(155, 200, 255, 0.65);
+}
+
+.epic-confirm-label:has(.epic-confirm-input:checked) {
+  background: rgba(46, 232, 138, 0.2);
+  border-color: rgba(46, 232, 138, 0.65);
+}
+
+.epic-confirm-label:has(.epic-confirm-input:focus-visible) {
+  outline: 3px solid var(--fn-yellow);
+  outline-offset: 2px;
+}
+
+.epic-confirm-input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--fn-yellow);
+  cursor: pointer;
+}
+
+.epic-confirm-input:focus-visible {
+  outline: 3px solid var(--fn-yellow);
+  outline-offset: 2px;
+}
+
+.epic-retry-btn {
+  flex-shrink: 0;
 }
 
 .discord-req-note {
