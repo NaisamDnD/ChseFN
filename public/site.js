@@ -156,6 +156,26 @@ window.CHSE_SITE = Object.freeze({
     });
   }
 
+  // Highlight the nav tab for the section currently in view
+  const spyTabs = [...document.querySelectorAll('.nav-tab[href^="#"]')]
+    .map((tab) => ({ tab, target: document.querySelector(tab.getAttribute('href')) }))
+    .filter(({ target }) => target);
+  if (spyTabs.length) {
+    const updateActiveTab = () => {
+      const line = innerHeight * 0.3;
+      let active = spyTabs[0];
+      for (const entry of spyTabs) {
+        if (entry.target.getBoundingClientRect().top <= line) active = entry;
+      }
+      for (const { tab } of spyTabs) {
+        if (tab === active.tab) tab.setAttribute('aria-current', 'page');
+        else tab.removeAttribute('aria-current');
+      }
+    };
+    addEventListener('scroll', updateActiveTab, { passive: true });
+    updateActiveTab();
+  }
+
   // Subtle scroll reveals (honors prefers-reduced-motion)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const reveals = [...document.querySelectorAll('[data-reveal]')];
