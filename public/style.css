@@ -471,26 +471,14 @@ select {
 
 .brand-emblem {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 36px;
-  border-radius: 2px;
-  background: linear-gradient(160deg, var(--fn-blue-500) 0%, #102a85 100%);
-  border: 1.5px solid rgba(114, 174, 255, 0.65);
-  box-shadow:
-    0 3px 0 #09184d,
-    0 0 18px rgba(43, 107, 255, 0.4);
-  transform: skewX(-10deg);
-  color: var(--fn-yellow);
+  flex-shrink: 0;
 }
 
-.brand-emblem svg,
 .brand-emblem img {
-  width: 22px;
-  height: 22px;
-  transform: skewX(10deg);
+  width: 48px;
+  height: 48px;
   object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(43, 107, 255, 0.45));
 }
 
 .brand-text {
@@ -780,6 +768,13 @@ select {
   text-shadow:
     0 6px 0 #05060a,
     0 0 40px rgba(43, 107, 255, 0.35);
+}
+
+.hero-logo img {
+  display: block;
+  width: clamp(190px, 26vw, 280px);
+  height: auto;
+  filter: drop-shadow(0 0 28px rgba(43, 107, 255, 0.45));
 }
 
 .hero-title .title-accent {
