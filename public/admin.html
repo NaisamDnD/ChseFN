@@ -6,100 +6,124 @@
   <title>Tournament Admin · CHSE Duos Reload Cup</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@900&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
+  <!-- Inline SVG sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
+    <symbol id="ico-crown" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 18h18l-1.5-10-4.7 4L12 5l-2.8 7-4.7-4L3 18zm1 2.5h16a1 1 0 0 0 0-2H4a1 1 0 0 0 0 2z"/>
+    </symbol>
+    <symbol id="ico-bolt" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M13.5 2L4 13.5h6.5L9.5 22 20 10.5h-6.5L13.5 2z"/>
+    </symbol>
+    <symbol id="ico-trophy" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18 4V3H6v1H3v4c0 2.5 1.8 4.5 4.2 4.9.8 1.4 2.1 2.4 3.8 2.7V19H8v2h8v-2h-3v-3.4c1.7-.3 3-1.3 3.8-2.7C19.2 12.5 21 10.5 21 8V4h-3zM5 8V6h1v4.7C5.4 10.1 5 9.1 5 8zm14 0c0 1.1-.4 2.1-1 2.7V6h1v2z"/>
+    </symbol>
+    <symbol id="ico-shield" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2L4 5.5v6c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9v-6L12 2zm0 3.2l5 2.2v4.1c0 3.5-2.2 6.8-5 7.9V5.2z"/>
+    </symbol>
+    <symbol id="ico-controller" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M6.5 6C3.5 6 2 8.7 2 12.2c0 2.6.9 5.3 2.7 5.8 1.4.4 2.6-.7 3.7-2h7.2c1.1 1.3 2.3 2.4 3.7 2 1.8-.5 2.7-3.2 2.7-5.8C22 8.7 20.5 6 17.5 6h-11zM7 9.5h1.5V11H10v1.5H8.5V14H7v-1.5H5.5V11H7V9.5zm8.75.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm2.5 2a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/>
+    </symbol>
+    <symbol id="ico-crosshair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+      <circle cx="12" cy="12" r="7"/>
+      <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="ico-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
+      <path d="M4 6h16M4 12h16M4 18h16"/>
+    </symbol>
+    <symbol id="ico-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+  </svg>
+
   <div class="app-shell">
     <aside class="sidebar" id="admin-sidebar" aria-label="Console navigation">
       <div class="sidebar-brand">
-        <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-          <rect width="28" height="28" rx="6" fill="#351a2b"/>
-          <path d="M18.5 9.5H11.5V18.5H18.5" stroke="#edccbe" stroke-width="3" stroke-linecap="square"/>
-        </svg>
-        <div>
-          <span class="brand-word">CHSE</span>
-          <span class="brand-sub">Admin console</span>
-        </div>
-        <button type="button" class="sidebar-close" id="sidebar-close">Close</button>
+        <a class="brand-link" href="/">
+          <span class="brand-emblem" aria-hidden="true">
+            <svg><use href="#ico-crown"/></svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-wordmark">CHSE</span>
+            <span class="brand-sub">Host Console</span>
+          </span>
+        </a>
+        <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm fn-btn-icon sidebar-close" id="sidebar-close" aria-label="Close sidebar">
+          <svg class="fn-icon" aria-hidden="true"><use href="#ico-close"/></svg>
+        </button>
       </div>
 
       <nav class="sidebar-nav" aria-label="Admin sections">
-        <div class="nav-group">Console</div>
+        <div class="nav-group">Host Menu</div>
         <a class="nav-item" href="/admin.html" aria-current="page">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <rect x="2" y="2.5" width="12" height="11" rx="1.5"/>
-            <path d="M2 6h12M6 6v7.5"/>
-          </svg>
-          <span>Match results</span>
+          <svg aria-hidden="true"><use href="#ico-crosshair"/></svg>
+          <span>Match Results</span>
         </a>
         <a class="nav-item" href="#teams-card">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <circle cx="6" cy="5.5" r="2.2"/>
-            <path d="M2.2 13c.4-2 2-3.2 3.8-3.2s3.4 1.2 3.8 3.2"/>
-            <circle cx="11.2" cy="6" r="1.6"/>
-            <path d="M10.5 9.8c1.4.2 2.6 1.2 3 2.8"/>
-          </svg>
-          <span>Registered teams</span>
+          <svg aria-hidden="true"><use href="#ico-shield"/></svg>
+          <span>Registered Teams</span>
         </a>
 
-        <div class="nav-group">Public site</div>
+        <div class="nav-group">Public Lobby</div>
         <a class="nav-item" href="/">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <path d="M2.5 12.5h11M4 10V6.5M8 10V3.5M12 10V5.5"/>
-          </svg>
-          <span>Live standings</span>
+          <svg aria-hidden="true"><use href="#ico-trophy"/></svg>
+          <span>Live Standings</span>
         </a>
         <a class="nav-item" href="/register.html">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-            <path d="M8 3.5v9M3.5 8h9"/>
-          </svg>
-          <span>Registration page</span>
+          <svg aria-hidden="true"><use href="#ico-controller"/></svg>
+          <span>Registration</span>
         </a>
       </nav>
 
       <div class="sidebar-foot">
-        Middle East · Duos Reload · 20 teams max
+        Middle East · Duos Reload · 20 teams max · 6 games
       </div>
     </aside>
 
     <div class="main-col">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="admin-sidebar">Menu</button>
-          <div class="crumb">CHSE / <strong>Tournament admin</strong></div>
+          <button type="button" class="fn-btn fn-btn-blue fn-btn-sm fn-btn-icon admin-menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="admin-sidebar" aria-label="Open menu">
+            <svg class="fn-icon" aria-hidden="true"><use href="#ico-menu"/></svg>
+          </button>
+          <div class="crumb">CHSE / <strong>Tournament Admin</strong></div>
         </div>
         <div class="topbar-right">
           <div class="scope-divider">
             <span class="scope-label" id="topbar-scope">Duos Reload · Middle East</span>
-            <button type="button" class="btn btn-secondary" id="logout-btn" hidden>Lock</button>
+            <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm" id="logout-btn" hidden>
+              <span>Lock</span>
+            </button>
           </div>
         </div>
       </header>
 
       <main class="canvas">
         <div class="title-row">
-          <div>
-            <h1>Tournament admin</h1>
-            <p class="title-sub">Import FNPR replay reports after each game, review placements and kills, and manage registered duos.</p>
-          </div>
+          <h1>Tournament Admin</h1>
+          <p class="title-sub">Import FNPR replay reports after each game, verify placements and eliminations, and manage registered duos.</p>
         </div>
 
         <section class="kpis" id="admin-kpis" aria-label="Tournament progress" hidden>
           <div class="kpi">
-            <div class="kpi-label">Registered duos</div>
+            <div class="kpi-label">Registered Duos</div>
             <div class="kpi-value" id="kpi-teams">0<small>/ 20</small></div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Games saved</div>
+            <div class="kpi-label">Games Saved</div>
             <div class="kpi-value" id="kpi-games">0<small>/ 6</small></div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Recorded rows</div>
+            <div class="kpi-label">Recorded Rows</div>
             <div class="kpi-value" id="kpi-rows">0</div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Open slots</div>
+            <div class="kpi-label">Open Slots</div>
             <div class="kpi-value" id="kpi-open">20</div>
           </div>
         </section>
@@ -109,30 +133,41 @@
         <div class="grid-12" id="auth-card">
           <section class="panel span-7" aria-labelledby="auth-heading">
             <div class="panel-head">
-              <h2 id="auth-heading">Admin sign in</h2>
-              <span class="panel-meta">Host session</span>
+              <h2 id="auth-heading">Admin Sign In</h2>
+              <span class="panel-meta">Host Session</span>
             </div>
             <form id="auth-form" class="form-row">
               <div class="field">
-                <label for="admin-password">Admin password</label>
-                <input id="admin-password" type="password" autocomplete="current-password" required>
+                <label for="admin-password">Admin Password</label>
+                <input id="admin-password" type="password" autocomplete="current-password" placeholder="Enter host password" required>
               </div>
               <div>
-                <button type="submit" class="btn">Sign in</button>
+                <button type="submit" class="fn-btn fn-btn-yellow">
+                  <span>Sign In</span>
+                </button>
               </div>
             </form>
             <div class="status-msg" id="auth-status" role="status" aria-live="polite"></div>
             <div class="checklist">
-              <div>Stay in the match until it ends so FNPR records every placement.</div>
-              <div>Upload the exported FNPR .html file to auto-match registered Epic names.</div>
-              <div>Saving a game pushes updated standings to all viewers immediately.</div>
+              <div class="checklist-item">
+                <svg aria-hidden="true"><use href="#ico-bolt"/></svg>
+                <span>Stay in the match until Victory Royale so FNPR records every placement.</span>
+              </div>
+              <div class="checklist-item">
+                <svg aria-hidden="true"><use href="#ico-crosshair"/></svg>
+                <span>Upload the exported FNPR .html file to auto-match registered Epic names.</span>
+              </div>
+              <div class="checklist-item">
+                <svg aria-hidden="true"><use href="#ico-trophy"/></svg>
+                <span>Saving a game pushes live standings to all viewers immediately via SSE.</span>
+              </div>
             </div>
           </section>
 
           <section class="panel span-5" aria-labelledby="lobby-summary-heading">
             <div class="panel-head">
-              <h2 id="lobby-summary-heading">Lobby status</h2>
-              <span class="panel-meta">Public summary</span>
+              <h2 id="lobby-summary-heading">Lobby Status</h2>
+              <span class="panel-meta">Public Summary</span>
             </div>
             <div class="overview-rows">
               <div class="overview-row">
@@ -160,7 +195,7 @@
 
           <section class="panel span-12" aria-labelledby="public-preview-heading">
             <div class="panel-head">
-              <h2 id="public-preview-heading">Current standings snapshot</h2>
+              <h2 id="public-preview-heading">Current Standings Snapshot</h2>
               <span class="panel-meta">Sign in above to import replays or edit teams</span>
             </div>
             <div class="table-wrap">
@@ -185,8 +220,8 @@
 
         <section class="panel" id="import-card" hidden>
           <div class="panel-head">
-            <h2>Import or enter game results</h2>
-            <span class="panel-meta">FNPR HTML parser and manual editor</span>
+            <h2>Import Or Enter Game Results</h2>
+            <span class="panel-meta">FNPR HTML Parser &amp; Manual Editor</span>
           </div>
 
           <div class="toolbar">
@@ -195,14 +230,18 @@
               <select id="game-select"></select>
             </div>
             <div class="field">
-              <label for="fnpr-file">Upload FNPR file (.html)</label>
+              <label for="fnpr-file">Upload FNPR File (.html)</label>
               <input id="fnpr-file" type="file" accept=".html,.htm,text/html">
             </div>
             <div>
-              <button type="button" class="btn btn-secondary" id="manual-btn">Manual entry</button>
+              <button type="button" class="fn-btn fn-btn-blue fn-btn-sm" id="manual-btn">
+                <span>Manual Entry</span>
+              </button>
             </div>
             <div>
-              <button type="button" class="btn btn-secondary" id="load-saved-btn" hidden>Load saved game</button>
+              <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm" id="load-saved-btn" hidden>
+                <span>Load Saved Game</span>
+              </button>
             </div>
           </div>
 
@@ -217,8 +256,8 @@
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Replay players</th>
-                    <th scope="col">Registered team</th>
+                    <th scope="col">Replay Players</th>
+                    <th scope="col">Registered Team</th>
                     <th scope="col" class="num">Placement</th>
                     <th scope="col" class="num">Kills</th>
                     <th scope="col" class="num">Action</th>
@@ -234,8 +273,12 @@
             </div>
 
             <div class="actions-row">
-              <button type="button" class="btn" id="save-game-btn">Save game</button>
-              <button type="button" class="btn btn-secondary" id="add-row-btn">Add blank row</button>
+              <button type="button" class="fn-btn fn-btn-yellow" id="save-game-btn">
+                <span>Save Game</span>
+              </button>
+              <button type="button" class="fn-btn fn-btn-blue" id="add-row-btn">
+                <span>Add Blank Row</span>
+              </button>
             </div>
           </div>
 
@@ -244,7 +287,7 @@
 
         <section class="panel" id="teams-card" hidden>
           <div class="panel-head">
-            <h2 id="teams-heading">Registered teams</h2>
+            <h2 id="teams-heading">Registered Teams</h2>
             <span class="panel-meta">Discord handles visible to admins only</span>
           </div>
           <div class="table-wrap">
@@ -253,7 +296,7 @@
                 <tr>
                   <th scope="col">#</th>
                   <th scope="col">Team</th>
-                  <th scope="col">Epic names</th>
+                  <th scope="col">Epic Names</th>
                   <th scope="col">Discord</th>
                   <th scope="col" class="num">Action</th>
                 </tr>
@@ -418,7 +461,7 @@
       const game = Number(gameSelect.value);
       const count = savedResults.filter((r) => r.game === game).length;
       loadSavedBtn.hidden = count === 0;
-      loadSavedBtn.textContent = `Load saved (${count})`;
+      loadSavedBtn.replaceChildren(el('span', '', `Load Saved (${count})`));
       renderGameStrip();
     }
 
@@ -588,8 +631,9 @@
         tr.appendChild(killsTd);
 
         const actionTd = el('td', 'num');
-        const removeBtn = el('button', 'btn btn-danger', 'Remove');
+        const removeBtn = el('button', 'fn-btn fn-btn-danger fn-btn-sm');
         removeBtn.type = 'button';
+        removeBtn.appendChild(el('span', '', 'Remove'));
         removeBtn.addEventListener('click', () => {
           previewRows.splice(index, 1);
           renderPreview();
@@ -605,7 +649,7 @@
     }
 
     function renderTeamsTable() {
-      teamsHeading.textContent = `Registered teams (${registeredTeams.length}/${maxTeams})`;
+      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})`;
       teamsBody.replaceChildren();
 
       if (!registeredTeams.length) {
@@ -637,8 +681,9 @@
         tr.appendChild(el('td', '', team.discord));
 
         const actionTd = el('td', 'num');
-        const delBtn = el('button', 'btn btn-danger', 'Delete');
+        const delBtn = el('button', 'fn-btn fn-btn-danger fn-btn-sm');
         delBtn.type = 'button';
+        delBtn.appendChild(el('span', '', 'Delete'));
         delBtn.addEventListener('click', async () => {
           if (!confirm(`Delete team "${team.name}" and all of its recorded game results?`)) {
             return;
@@ -746,7 +791,7 @@
           renderPreview();
           setStatus(
             gameStatus,
-            `Loaded ${file.name}. Review matches below and click "Save game".`,
+            `Loaded ${file.name}. Review matches below and click "Save Game".`,
             'ok'
           );
         } catch (err) {

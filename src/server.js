@@ -30,6 +30,10 @@ const CONTENT_TYPES = {
   '.webm': 'video/webm',
   '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.otf': 'font/otf',
+  '.ttf': 'font/ttf',
 };
 
 const MAX_BODY_BYTES = 16 * 1024;

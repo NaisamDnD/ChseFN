@@ -3,66 +3,152 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register your duo · CHSE Duos Reload Cup</title>
+  <title>Register Your Duo · CHSE Duos Reload Cup</title>
   <script>document.documentElement.classList.add('js');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@900&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body id="top">
+  <!-- Inline SVG sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
+    <symbol id="ico-crown" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M3 18h18l-1.5-10-4.7 4L12 5l-2.8 7-4.7-4L3 18zm1 2.5h16a1 1 0 0 0 0-2H4a1 1 0 0 0 0 2z"/>
+    </symbol>
+    <symbol id="ico-bolt" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M13.5 2L4 13.5h6.5L9.5 22 20 10.5h-6.5L13.5 2z"/>
+    </symbol>
+    <symbol id="ico-trophy" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18 4V3H6v1H3v4c0 2.5 1.8 4.5 4.2 4.9.8 1.4 2.1 2.4 3.8 2.7V19H8v2h8v-2h-3v-3.4c1.7-.3 3-1.3 3.8-2.7C19.2 12.5 21 10.5 21 8V4h-3zM5 8V6h1v4.7C5.4 10.1 5 9.1 5 8zm14 0c0 1.1-.4 2.1-1 2.7V6h1v2z"/>
+    </symbol>
+    <symbol id="ico-shield" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2L4 5.5v6c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9v-6L12 2zm0 3.2l5 2.2v4.1c0 3.5-2.2 6.8-5 7.9V5.2z"/>
+    </symbol>
+    <symbol id="ico-controller" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M6.5 6C3.5 6 2 8.7 2 12.2c0 2.6.9 5.3 2.7 5.8 1.4.4 2.6-.7 3.7-2h7.2c1.1 1.3 2.3 2.4 3.7 2 1.8-.5 2.7-3.2 2.7-5.8C22 8.7 20.5 6 17.5 6h-11zM7 9.5h1.5V11H10v1.5H8.5V14H7v-1.5H5.5V11H7V9.5zm8.75.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm2.5 2a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/>
+    </symbol>
+    <symbol id="ico-discord" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19.8 5.2A16.4 16.4 0 0 0 15.7 4l-.5 1a15 15 0 0 0-6.4 0l-.5-1a16.4 16.4 0 0 0-4.1 1.2C1.6 9.1.9 12.9 1.2 16.7a16.6 16.6 0 0 0 5 2.5l1-1.6a10.6 10.6 0 0 1-1.7-.8l.4-.3a11.7 11.7 0 0 0 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1 1.6a16.6 16.6 0 0 0 5-2.5c.4-4.4-.7-8.2-3-11.5zM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/>
+    </symbol>
+    <symbol id="ico-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
+      <path d="M4 6h16M4 12h16M4 18h16"/>
+    </symbol>
+    <symbol id="ico-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
+      <path d="M6 6l12 12M18 6L6 18"/>
+    </symbol>
+  </svg>
+
   <nav class="site-nav" aria-label="Primary">
-    <a class="wordmark" href="/">CHSE</a>
-    <div class="nav-links">
-      <a href="/#standings">Standings</a>
-      <a href="/#format">Format</a>
-      <a href="/#faq">FAQ</a>
-      <a href="/register.html" aria-current="page">Register</a>
+    <div class="nav-inner">
+      <a class="brand-link" href="/">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg><use href="#ico-crown"/></svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-wordmark">CHSE</span>
+          <span class="brand-sub">Duos Reload Cup</span>
+        </span>
+      </a>
+
+      <div class="nav-tabs" role="menubar">
+        <a class="nav-tab" href="/">Home</a>
+        <a class="nav-tab" href="/#standings">Standings</a>
+        <a class="nav-tab" href="/register.html" aria-current="page">Register</a>
+        <a class="nav-tab" href="/#rules">Rules</a>
+      </div>
+
+      <div class="nav-actions">
+        <a class="fn-btn fn-btn-blue fn-btn-sm nav-cta-desktop" href="/#standings">
+          <svg class="fn-icon" aria-hidden="true"><use href="#ico-trophy"/></svg>
+          <span>Standings</span>
+        </a>
+        <button type="button" class="fn-btn fn-btn-blue fn-btn-sm fn-btn-icon menu-toggle-btn" id="menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+          <svg class="fn-icon" aria-hidden="true"><use href="#ico-menu"/></svg>
+        </button>
+      </div>
     </div>
-    <button type="button" class="menu-btn" id="menu-toggle" aria-expanded="false" aria-controls="mobile-menu">Menu</button>
   </nav>
 
   <div class="mobile-menu" id="mobile-menu" hidden>
     <div class="mobile-menu-top">
-      <a class="wordmark" href="/">CHSE</a>
-      <button type="button" class="menu-btn" id="menu-close" style="display:inline-flex">Close</button>
+      <a class="brand-link" href="/">
+        <span class="brand-emblem" aria-hidden="true">
+          <svg><use href="#ico-crown"/></svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-wordmark">CHSE</span>
+          <span class="brand-sub">Duos Reload Cup</span>
+        </span>
+      </a>
+      <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm fn-btn-icon" id="menu-close" aria-label="Close menu">
+        <svg class="fn-icon" aria-hidden="true"><use href="#ico-close"/></svg>
+      </button>
     </div>
     <div class="mobile-menu-list">
-      <a href="/#standings">Standings</a>
-      <a href="/#format">Format</a>
-      <a href="/#points">Points</a>
-      <a href="/#faq">FAQ</a>
-      <a href="/register.html">Register</a>
+      <a href="/"><span>Home</span></a>
+      <a href="/#standings"><span>Standings</span></a>
+      <a href="/#rules"><span>Rules &amp; Format</span></a>
+      <a href="/#points"><span>Points Table</span></a>
+      <a href="/#faq"><span>FAQ</span></a>
+      <a href="/register.html" class="is-highlight"><span>Register Your Duo</span></a>
     </div>
     <p class="small-copy muted" data-event-date>Date announced on Discord</p>
   </div>
 
   <main>
     <header class="register-hero">
-      <div class="register-layout">
-        <div class="register-left">
-          <h1 class="register-h1" data-load style="--d:60ms">Register your duo</h1>
-
-          <div class="slots-counter-block" data-load style="--d:140ms">
-            <p class="slots-big" id="slots-left-display">20 of 20 slots left</p>
-            <span class="register-live-pill" id="team-counter" data-state="reconnecting" role="status" aria-live="polite">
-              <span class="live-dot" aria-hidden="true"></span>
-              <span id="team-count-text">0/20 registered</span>
-            </span>
+      <div class="wrap register-grid">
+        <div class="register-lobby-col">
+          <div>
+            <div class="section-eyebrow">
+              <svg class="fn-icon" aria-hidden="true"><use href="#ico-controller"/></svg>
+              <span>Squad Check-In · Middle East</span>
+            </div>
+            <h1 class="register-h1">Register Your Duo</h1>
           </div>
 
-          <p class="register-lead" data-load style="--d:220ms" id="mode-label">
+          <div class="fn-panel slots-hud">
+            <div class="slots-hud-top">
+              <p class="slots-big" id="slots-left-display">20 of 20 slots left</p>
+              <span class="live-indicator" id="team-counter" data-state="reconnecting" role="status" aria-live="polite">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span id="team-count-text">0/20 registered</span>
+              </span>
+            </div>
+            <div class="slots-progress-track" aria-hidden="true">
+              <div class="slots-progress-fill" id="slots-progress-fill"></div>
+            </div>
+          </div>
+
+          <p class="section-sub" id="mode-label">
             CHSE Duos Reload Cup, free Middle East Fortnite tournament. Enter exact Epic Games display names so replay results match automatically.
           </p>
 
-          <p class="small-copy muted" data-load style="--d:260ms">
-            <span data-event-date>Date announced on Discord</span>. Lobby codes are posted on
-            <a class="text-link" data-discord-link href="https://discord.gg/chsefn">Discord</a>.
-          </p>
+          <div class="hero-kicker-row">
+            <span class="hud-pill hud-pill-date">
+              <svg class="fn-icon" aria-hidden="true"><use href="#ico-bolt"/></svg>
+              <span data-event-date>Date announced on Discord</span>
+            </span>
+            <a class="fn-btn fn-btn-ghost fn-btn-sm" data-discord-link href="https://discord.gg/chsefn">
+              <svg class="fn-icon" aria-hidden="true"><use href="#ico-discord"/></svg>
+              <span>Join Discord</span>
+            </a>
+          </div>
+
+          <div class="fn-panel register-duo-card" aria-hidden="true">
+            <div class="register-duo-chars">
+              <img src="/img/fortnite/peely.png" width="1024" height="1024" fetchpriority="high" decoding="async" alt="">
+              <img src="/img/fortnite/fishstick.png" width="1024" height="1024" fetchpriority="high" decoding="async" alt="">
+            </div>
+          </div>
         </div>
 
-        <section class="register-form-panel" aria-labelledby="register-heading" data-load style="--d:180ms">
-          <h2 id="register-heading">Team registration</h2>
+        <section class="fn-panel register-form-panel" aria-labelledby="register-heading">
+          <div class="register-form-head">
+            <h2 id="register-heading">Lobby Card</h2>
+            <span class="form-badge">Free Entry</span>
+          </div>
 
           <div class="full-notice" id="full-notice" role="status" hidden>
             <strong>All 20 duo slots are filled.</strong>
@@ -73,187 +159,131 @@
 
           <form id="register-form" class="register-form">
             <div class="form-field">
-              <label for="team-name">Team name</label>
-              <input id="team-name" name="teamName" type="text" dir="auto" minlength="2" maxlength="32" autocomplete="off" required>
+              <label for="team-name">Team Name</label>
+              <input id="team-name" name="teamName" type="text" dir="auto" minlength="2" maxlength="32" autocomplete="off" placeholder="e.g. Tilted Titans" required>
             </div>
             <div class="form-field">
-              <label for="player1">Player 1 Epic name</label>
-              <input id="player1" name="player1" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" required>
+              <label for="player1">Player 1 Epic Name</label>
+              <input id="player1" name="player1" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" placeholder="Exact Epic Games display name" required>
             </div>
             <div class="form-field">
-              <label for="player2">Player 2 Epic name</label>
-              <input id="player2" name="player2" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" required>
+              <label for="player2">Player 2 Epic Name</label>
+              <input id="player2" name="player2" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" placeholder="Exact Epic Games display name" required>
             </div>
             <div class="form-field">
-              <label for="discord">Discord username</label>
-              <input id="discord" name="discord" type="text" minlength="2" maxlength="37" autocomplete="off" aria-describedby="discord-hint" required>
-              <span class="field-hint" id="discord-hint">Only visible to tournament admins.</span>
+              <label for="discord">Discord Username</label>
+              <input id="discord" name="discord" type="text" minlength="2" maxlength="37" autocomplete="off" aria-describedby="discord-hint" placeholder="e.g. yourhandle" required>
+              <span class="field-hint" id="discord-hint">Only visible to tournament admins for lobby check-in.</span>
             </div>
-            <div>
-              <button type="submit" class="btn" id="submit-btn">Register team</button>
+            <div class="form-submit-row">
+              <button type="submit" class="fn-btn fn-btn-yellow fn-btn-lg" id="submit-btn">
+                <svg class="fn-icon-lg" aria-hidden="true"><use href="#ico-controller"/></svg>
+                <span id="submit-btn-label">Register Team</span>
+              </button>
             </div>
           </form>
           <div class="status-msg" id="register-status" role="status" aria-live="polite"></div>
         </section>
-
-        <figure class="register-photo shutter">
-          <img
-            class="photo-grade"
-            src="/img/dubai-towers-night.jpg"
-            width="1920"
-            height="1280"
-            fetchpriority="high"
-            decoding="async"
-            alt="High-rise towers in Dubai illuminated at night"
-          >
-        </figure>
       </div>
     </header>
 
-    <section class="teams-roster-section field-dark" aria-labelledby="teams-heading">
+    <section class="fn-section fn-section-alt" aria-labelledby="teams-heading">
       <div class="wrap">
-        <div class="roster-head">
-          <h2 class="section-head" id="teams-heading" data-reveal>Registered teams</h2>
-          <p class="small-copy muted" id="roster-summary" data-reveal style="--rd:80ms">20 slots total in one custom lobby</p>
+        <div class="section-header" data-reveal>
+          <div>
+            <div class="section-eyebrow">
+              <svg class="fn-icon" aria-hidden="true"><use href="#ico-shield"/></svg>
+              <span>20-Slot Custom Lobby</span>
+            </div>
+            <h2 class="section-head" id="teams-heading">Registered Teams</h2>
+            <p class="section-sub" id="roster-summary">20 slots total in one custom lobby</p>
+          </div>
         </div>
 
-        <div class="roster-grid" id="team-list" data-reveal style="--rd:120ms">
+        <div class="roster-grid" id="team-list" data-reveal>
           <div class="roster-slot is-open-slot">Loading registered teams…</div>
         </div>
       </div>
     </section>
 
-    <section class="prematch-section" aria-labelledby="prematch-heading">
+    <section class="fn-section" aria-labelledby="prematch-heading">
       <div class="wrap">
-        <div class="prematch-grid">
-          <div class="prematch-copy">
-            <h2 class="section-head" id="prematch-heading" data-reveal>Before Game 1</h2>
-            <ul class="prematch-list">
-              <li data-reveal style="--rd:60ms">
-                <strong>Match your Epic spelling</strong>
-                <p class="muted">Replays are parsed with FNPR right after every match. Enter each player’s current Epic Games display name exactly.</p>
-              </li>
-              <li data-reveal style="--rd:120ms">
-                <strong>Check in on Discord</strong>
-                <p class="muted">Custom lobby keys are posted in the CHSE Discord channel before each drop. Keep Discord open between games.</p>
-              </li>
-              <li data-reveal style="--rd:180ms">
-                <strong>Play all six matches</strong>
-                <p class="muted">Every placement from 1st to 20th earns points alongside 1 point per elimination across all six Reload games.</p>
-              </li>
-            </ul>
+        <div class="section-header" data-reveal>
+          <div>
+            <div class="section-eyebrow">
+              <svg class="fn-icon" aria-hidden="true"><use href="#ico-bolt"/></svg>
+              <span>Drop Checklist</span>
+            </div>
+            <h2 class="section-head" id="prematch-heading">Before Game 1</h2>
           </div>
+        </div>
 
-          <div class="prematch-media">
-            <figure class="prematch-wide" data-reveal>
-              <video
-                class="photo-grade"
-                data-ambient
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-                poster="/img/arabia-night-pass-poster.jpg"
-                width="720"
-                height="480"
-                aria-hidden="true"
-              >
-                <source src="/img/arabia-night-pass.webm" type="video/webm">
-              </video>
-            </figure>
-            <figure class="prematch-tile" data-reveal style="--rd:80ms">
-              <img
-                class="photo-grade drift-photo"
-                src="/img/gulf-skyline-night.jpg"
-                width="1920"
-                height="1280"
-                loading="lazy"
-                decoding="async"
-                alt="Gulf city skyline lit at night over water"
-              >
-            </figure>
-            <figure class="prematch-tile" data-reveal style="--rd:140ms">
-              <img
-                class="photo-grade drift-photo"
-                src="/img/riyadh-dunes.jpg"
-                width="1920"
-                height="1280"
-                loading="lazy"
-                decoding="async"
-                alt="Wind-rippled desert sand dunes northeast of Riyadh"
-              >
-            </figure>
-            <figure class="prematch-tile" data-reveal style="--rd:200ms">
-              <img
-                class="photo-grade drift-photo"
-                src="/img/riyadh-orbit-night.jpg"
-                width="1920"
-                height="1271"
-                loading="lazy"
-                decoding="async"
-                alt="Night lights of Riyadh photographed from orbit"
-              >
-            </figure>
-            <figure class="prematch-tile" data-reveal style="--rd:260ms">
-              <img
-                class="photo-grade drift-photo"
-                src="/img/dubai-towers-glow.jpg"
-                width="1920"
-                height="1202"
-                loading="lazy"
-                decoding="async"
-                alt="Lit Gulf skyscrapers reflected in dark water"
-              >
-            </figure>
-          </div>
+        <div class="prematch-cards" data-reveal>
+          <article class="prematch-card">
+            <div class="prematch-icon" aria-hidden="true">
+              <svg><use href="#ico-controller"/></svg>
+            </div>
+            <h3>Match Your Epic Spelling</h3>
+            <p>Replays are parsed with FNPR right after every match. Enter each player’s current Epic Games display name exactly.</p>
+          </article>
+
+          <article class="prematch-card">
+            <div class="prematch-icon" aria-hidden="true">
+              <svg><use href="#ico-discord"/></svg>
+            </div>
+            <h3>Check In On Discord</h3>
+            <p>Custom lobby keys are posted in the CHSE Discord channel before each drop. Keep Discord open between games.</p>
+          </article>
+
+          <article class="prematch-card">
+            <div class="prematch-icon" aria-hidden="true">
+              <svg><use href="#ico-trophy"/></svg>
+            </div>
+            <h3>Play All Six Matches</h3>
+            <p>Every placement from 1st to 20th earns points alongside 1 point per elimination across all six Reload games.</p>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="footer-top">
-      <div class="footer-places">
-        <a class="footer-place-link" href="/#standings">Live standings</a>
-        <a class="footer-place-link" data-discord-link href="https://discord.gg/chsefn">Join Discord</a>
-      </div>
-      <div class="footer-nav-cols">
-        <div class="footer-col">
-          <a href="/#standings">Standings</a>
-          <a href="/#format">Format</a>
-          <a href="/#points">Points</a>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand-link" href="/">
+            <span class="brand-emblem" aria-hidden="true">
+              <svg><use href="#ico-crown"/></svg>
+            </span>
+            <span class="brand-text">
+              <span class="brand-wordmark">CHSE</span>
+              <span class="brand-sub">Duos Reload Cup</span>
+            </span>
+          </a>
+          <p>Free community Fortnite Duos Reload tournament hosted on Middle East servers. 20 duo teams, 6 matches, live FNPR scoring.</p>
         </div>
-        <div class="footer-col">
-          <a href="/#faq">Questions</a>
-          <a href="/register.html">Register</a>
-          <a href="/admin.html">Admin console</a>
-        </div>
-        <div class="footer-col">
-          <a data-discord-link href="https://discord.gg/chsefn">Discord server</a>
-          <a href="#top">Back to top</a>
-        </div>
-      </div>
-    </div>
 
-    <div class="footer-meta">
-      <p class="footer-credits">
-        Pictures and footage:
-        <a href="https://commons.wikimedia.org/wiki/File:Dubai_skyline_unsplash.jpg">“Dubai skyline unsplash”</a> by Robert Bock, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
-        <a href="https://commons.wikimedia.org/wiki/File:Dubai_Night_Time_(Pexels-804915).jpg">“Dubai Night Time (Pexels-804915)”</a> by Zaib Azhar, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
-        <a href="https://commons.wikimedia.org/wiki/File:Dubai_skyscrapers_at_night_2011.jpg">“Dubai skyscrapers at night 2011”</a> by Michaelbibin from Pixabay, <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.en">CC0</a>, via Wikimedia Commons;
-        <a href="https://commons.wikimedia.org/wiki/File:Riyadh,_Saudi_Arabia_at_Night_(ISS006-E-42625).jpg">“Riyadh, Saudi Arabia at Night (ISS006-E-42625)”</a> by Astronauts, <a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>, via Wikimedia Commons;
-        <a href="https://commons.wikimedia.org/wiki/File:Sand_Dunes_sa.jpg">“Sand Dunes sa”</a> by Meshari Alawfi, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, via Wikimedia Commons;
-        <a href="https://commons.wikimedia.org/wiki/File:Western_Europe_to_the_Arabian_Peninsula.ogv">“Western Europe to the Arabian Peninsula”</a> by ISS Expedition 29 crew, <a href="https://creativecommons.org/publicdomain/mark/1.0/">public domain</a>, via Wikimedia Commons.
-      </p>
-      <div class="footer-bottom-bar">
-        <span>CHSE Duos Reload Cup. Independent community event, not affiliated with Epic Games.</span>
+        <div class="footer-links">
+          <div class="footer-col">
+            <span class="footer-col-title">Tournament</span>
+            <a href="/#standings">Live Standings</a>
+            <a href="/#rules">How It Works</a>
+            <a href="/#points">Points &amp; Scoring</a>
+            <a href="/#faq">FAQ</a>
+          </div>
+          <div class="footer-col">
+            <span class="footer-col-title">Lobby</span>
+            <a href="/register.html">Register Your Duo</a>
+            <a data-discord-link href="https://discord.gg/chsefn">Discord Server</a>
+            <a href="/admin.html">Admin Console</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>Not affiliated with or endorsed by Epic Games. Fortnite is a trademark of Epic Games, Inc.</span>
         <span data-event-date>Date announced on Discord</span>
       </div>
-    </div>
-
-    <div class="footer-monument" aria-hidden="true">
-      <span class="footer-monument-word">CHSE</span>
     </div>
   </footer>
 
@@ -265,11 +295,13 @@
     const player2Input = document.getElementById('player2');
     const discordInput = document.getElementById('discord');
     const submitBtn = document.getElementById('submit-btn');
+    const submitBtnLabel = document.getElementById('submit-btn-label');
     const registerStatus = document.getElementById('register-status');
     const teamList = document.getElementById('team-list');
     const teamCountText = document.getElementById('team-count-text');
     const teamCounter = document.getElementById('team-counter');
     const slotsLeftDisplay = document.getElementById('slots-left-display');
+    const slotsProgressFill = document.getElementById('slots-progress-fill');
     const rosterSummary = document.getElementById('roster-summary');
     const fullNotice = document.getElementById('full-notice');
     const modeLabel = document.getElementById('mode-label');
@@ -300,6 +332,7 @@
       const maxTeams = state.maxTeams || 20;
       const teams = state.teams ?? [];
       const slotsLeft = Math.max(0, maxTeams - teams.length);
+      const fillPct = Math.min(100, Math.round((teams.length / maxTeams) * 100));
 
       if (state.mode) {
         modeLabel.textContent = `CHSE Duos Reload Cup: ${state.mode}. Enter your exact Epic Games display names so replay results match your team automatically.`;
@@ -310,6 +343,9 @@
         slotsLeft === 0
           ? `All ${maxTeams} slots filled`
           : `${slotsLeft} of ${maxTeams} slots left`;
+      if (slotsProgressFill) {
+        slotsProgressFill.style.width = `${fillPct}%`;
+      }
       if (rosterSummary) {
         rosterSummary.textContent = `${teams.length} registered, ${slotsLeft} open in this custom lobby`;
       }
@@ -317,7 +353,9 @@
       isFull = teams.length >= maxTeams;
       fullNotice.hidden = !isFull;
       setFormDisabled(isFull);
-      submitBtn.textContent = isFull ? 'Tournament full' : 'Register team';
+      if (submitBtnLabel) {
+        submitBtnLabel.textContent = isFull ? 'Tournament Full' : 'Register Team';
+      }
 
       teamList.replaceChildren();
       teams.forEach((team, idx) => {
@@ -348,7 +386,7 @@
         const slot = el('div', 'roster-slot is-open-slot');
         const left = el('div', 'roster-slot-left');
         left.appendChild(el('span', 'roster-num', slotNum));
-        left.appendChild(el('span', 'slot-open-label', `Slot ${slotNum} – Open`));
+        left.appendChild(el('span', 'slot-open-label', `OPEN SLOT · #${slotNum}`));
         slot.appendChild(left);
         slot.appendChild(el('span', 'roster-open-tag', 'Available'));
         teamList.appendChild(slot);

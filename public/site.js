@@ -1,4 +1,4 @@
-/* Shared tournament site config and motion helpers */
+/* Shared tournament site config and UI helpers */
 const EVENT_DATE_TEXT = 'Date announced on Discord';
 const DISCORD_INVITE_URL = 'https://discord.gg/chsefn';
 
@@ -20,7 +20,7 @@ window.CHSE_SITE = Object.freeze({
     }
   });
 
-  // Mobile navigation sheet
+  // Mobile navigation drawer
   const menuBtn = document.getElementById('menu-toggle');
   const menuSheet = document.getElementById('mobile-menu');
   const menuClose = document.getElementById('menu-close');
@@ -38,7 +38,7 @@ window.CHSE_SITE = Object.freeze({
       document.body.style.overflow = '';
       setTimeout(() => {
         if (!menuSheet.classList.contains('is-open')) menuSheet.hidden = true;
-      }, 240);
+      }, 220);
       menuBtn.focus();
     };
     menuBtn.addEventListener('click', () => {
@@ -56,82 +56,31 @@ window.CHSE_SITE = Object.freeze({
     });
   }
 
-  // Hero shutter & staggered scroll reveals
+  // Subtle scroll reveals (honors prefers-reduced-motion)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const shutters = [...document.querySelectorAll('.shutter')];
   const reveals = [...document.querySelectorAll('[data-reveal]')];
-
-  if (reduced || !('IntersectionObserver' in window)) {
-    shutters.forEach((el) => el.classList.add('is-in'));
-    reveals.forEach((el) => el.classList.add('is-in'));
-  } else {
-    // Trigger hero shutter shortly after first paint
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        shutters.forEach((el) => {
-          const rect = el.getBoundingClientRect();
-          if (rect.top < innerHeight * 1.1) el.classList.add('is-in');
-        });
-      });
-    });
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add('is-in');
-          io.unobserve(entry.target);
-        }
-      },
-      { rootMargin: '0px 0px -6% 0px', threshold: 0.04 }
-    );
-
-    const observeAll = [...new Set([...shutters, ...reveals])];
-    for (const el of observeAll) {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < innerHeight * 0.96) {
-        requestAnimationFrame(() => el.classList.add('is-in'));
-      } else {
-        io.observe(el);
-      }
-    }
-  }
-
-  // Ambient video playback: play only in view, pause and show poster under reduced motion
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const clips = [...document.querySelectorAll('video[data-ambient]')];
-  if (clips.length) {
-    const inView = new Set();
-    const sync = (v) => {
-      if (calm.matches) return;
-      if (inView.has(v)) v.play().catch(() => {});
-      else v.pause();
-    };
-    const settle = () => {
-      for (const v of clips) {
-        if (calm.matches) {
-          v.removeAttribute('autoplay');
-          v.pause();
-          v.load();
-        } else if (inView.has(v)) {
-          v.play().catch(() => {});
-        }
-      }
-    };
-    if ('IntersectionObserver' in window) {
-      const watch = new IntersectionObserver(
+  if (reveals.length) {
+    if (reduced || !('IntersectionObserver' in window)) {
+      reveals.forEach((el) => el.classList.add('is-in'));
+    } else {
+      const io = new IntersectionObserver(
         (entries) => {
-          for (const e of entries) {
-            if (e.isIntersecting) inView.add(e.target);
-            else inView.delete(e.target);
-            sync(e.target);
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add('is-in');
+            io.unobserve(entry.target);
           }
         },
-        { threshold: 0.15 }
+        { rootMargin: '0px 0px -4% 0px', threshold: 0.04 }
       );
-      clips.forEach((v) => watch.observe(v));
+      for (const el of reveals) {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < innerHeight * 0.96) {
+          el.classList.add('is-in');
+        } else {
+          io.observe(el);
+        }
+      }
     }
-    settle();
-    calm.addEventListener('change', settle);
   }
 })();
