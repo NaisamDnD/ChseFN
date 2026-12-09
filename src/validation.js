@@ -1,8 +1,19 @@
 import { normalizeName } from './names.js';
 import { RULES } from './rules.js';
 
+const DISCORD_USERNAME_RE = /^[a-z0-9_.]{2,32}$/;
+
 function cleanField(value) {
   return typeof value === 'string' ? value.trim() : null;
+}
+
+export function normalizeDiscordUsername(value) {
+  if (typeof value !== 'string') return null;
+  let cleaned = value.trim();
+  if (cleaned.startsWith('@')) {
+    cleaned = cleaned.slice(1);
+  }
+  return cleaned.toLowerCase();
 }
 
 export function validateRegistration(body, existingTeams) {
@@ -13,7 +24,8 @@ export function validateRegistration(body, existingTeams) {
   const teamName = cleanField(body.teamName);
   const player1 = cleanField(body.player1);
   const player2 = cleanField(body.player2);
-  const discord = cleanField(body.discord);
+  const discord1 = normalizeDiscordUsername(body.discord1);
+  const discord2 = normalizeDiscordUsername(body.discord2);
 
   if (!teamName || teamName.length < 2 || teamName.length > 32) {
     return {
@@ -36,11 +48,20 @@ export function validateRegistration(body, existingTeams) {
       error: 'Player 2 Epic name must be between 3 and 16 characters',
     };
   }
-  if (!discord || discord.length < 2 || discord.length > 37) {
+  if (!discord1 || !DISCORD_USERNAME_RE.test(discord1)) {
     return {
       ok: false,
       status: 400,
-      error: 'Discord username must be between 2 and 37 characters',
+      error:
+        'Player 1 Discord username must be 2–32 characters using only letters, numbers, underscores, or periods (no #1234)',
+    };
+  }
+  if (!discord2 || !DISCORD_USERNAME_RE.test(discord2)) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        'Player 2 Discord username must be 2–32 characters using only letters, numbers, underscores, or periods (no #1234)',
     };
   }
 
@@ -51,6 +72,13 @@ export function validateRegistration(body, existingTeams) {
       ok: false,
       status: 400,
       error: 'Player 1 and Player 2 must be different Epic names',
+    };
+  }
+  if (discord1 === discord2) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Player 1 and Player 2 must have different Discord usernames',
     };
   }
 
@@ -93,8 +121,41 @@ export function validateRegistration(body, existingTeams) {
 
   return {
     ok: true,
-    value: { name: teamName, player1, player2, discord },
+    value: { name: teamName, player1, player2, discord1, discord2 },
   };
+}
+
+export function validateDiscordMembers(member1, member2, existingTeams) {
+  if (member1.id === member2.id) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Player 1 and Player 2 must be different Discord accounts',
+    };
+  }
+
+  const usedDiscordIds = new Set();
+  for (const team of existingTeams) {
+    if (team.discord1Id) usedDiscordIds.add(team.discord1Id);
+    if (team.discord2Id) usedDiscordIds.add(team.discord2Id);
+  }
+
+  if (usedDiscordIds.has(member1.id)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Discord user "${member1.username}" is already registered on another team`,
+    };
+  }
+  if (usedDiscordIds.has(member2.id)) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Discord user "${member2.username}" is already registered on another team`,
+    };
+  }
+
+  return { ok: true };
 }
 
 export function validateGameResults(game, body, existingTeamIds) {

@@ -170,10 +170,21 @@
               <label for="player2">Player 2 Epic Name</label>
               <input id="player2" name="player2" type="text" dir="auto" minlength="3" maxlength="16" autocomplete="off" placeholder="Exact Epic Games display name" required>
             </div>
+            <div class="discord-req-note">
+              <p class="discord-req-text">Both players must join our Discord server before registering.</p>
+              <a class="fn-btn fn-btn-blue fn-btn-sm" data-discord-link href="https://discord.gg/A8E35Mv6HU">
+                <svg class="fn-icon" aria-hidden="true"><use href="#ico-discord"/></svg>
+                <span>Join Discord</span>
+              </a>
+            </div>
             <div class="form-field">
-              <label for="discord">Discord Username</label>
-              <input id="discord" name="discord" type="text" minlength="2" maxlength="37" autocomplete="off" aria-describedby="discord-hint" placeholder="e.g. yourhandle" required>
-              <span class="field-hint" id="discord-hint">Only visible to tournament admins for lobby check-in.</span>
+              <label for="discord1">Player 1 Discord username</label>
+              <input id="discord1" name="discord1" type="text" minlength="2" maxlength="33" autocomplete="off" aria-describedby="discord-hint" placeholder="e.g. player1handle" required>
+            </div>
+            <div class="form-field">
+              <label for="discord2">Player 2 Discord username</label>
+              <input id="discord2" name="discord2" type="text" minlength="2" maxlength="33" autocomplete="off" aria-describedby="discord-hint" placeholder="e.g. player2handle" required>
+              <span class="field-hint" id="discord-hint">Discord usernames only (no #1234). Visible to tournament admins; both players automatically receive the Participant role.</span>
             </div>
             <div class="form-submit-row">
               <button type="submit" class="fn-btn fn-btn-yellow fn-btn-lg" id="submit-btn">
@@ -293,7 +304,8 @@
     const teamNameInput = document.getElementById('team-name');
     const player1Input = document.getElementById('player1');
     const player2Input = document.getElementById('player2');
-    const discordInput = document.getElementById('discord');
+    const discord1Input = document.getElementById('discord1');
+    const discord2Input = document.getElementById('discord2');
     const submitBtn = document.getElementById('submit-btn');
     const submitBtnLabel = document.getElementById('submit-btn-label');
     const registerStatus = document.getElementById('register-status');
@@ -315,16 +327,41 @@
       return node;
     }
 
-    function setStatus(text, kind = '') {
-      registerStatus.textContent = text;
+    function createJoinDiscordButton() {
+      const link = document.createElement('a');
+      link.className = 'fn-btn fn-btn-blue fn-btn-sm';
+      link.href = window.CHSE_SITE.DISCORD_INVITE_URL;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'fn-icon');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#ico-discord');
+      svg.appendChild(use);
+      link.appendChild(svg);
+      link.appendChild(el('span', '', 'Join Discord'));
+      return link;
+    }
+
+    function setStatus(text, kind = '', { showDiscordJoin = false } = {}) {
+      registerStatus.replaceChildren();
       registerStatus.className = kind ? `status-msg ${kind}` : 'status-msg';
+      if (!text) return;
+      registerStatus.appendChild(el('span', '', text));
+      if (showDiscordJoin) {
+        const actions = el('div', 'status-actions');
+        actions.appendChild(createJoinDiscordButton());
+        registerStatus.appendChild(actions);
+      }
     }
 
     function setFormDisabled(disabled) {
       teamNameInput.disabled = disabled;
       player1Input.disabled = disabled;
       player2Input.disabled = disabled;
-      discordInput.disabled = disabled;
+      discord1Input.disabled = disabled;
+      discord2Input.disabled = disabled;
       submitBtn.disabled = disabled;
     }
 
@@ -404,7 +441,8 @@
         teamName: teamNameInput.value.trim(),
         player1: player1Input.value.trim(),
         player2: player2Input.value.trim(),
-        discord: discordInput.value.trim(),
+        discord1: discord1Input.value.trim(),
+        discord2: discord2Input.value.trim(),
       };
 
       try {
@@ -415,7 +453,12 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          setStatus(data.error || `Registration failed (${res.status})`, 'err');
+          const isDiscordMissing =
+            data.code === 'DISCORD_NOT_FOUND' ||
+            (res.status === 400 && /Discord server/i.test(data.error || ''));
+          setStatus(data.error || `Registration failed (${res.status})`, 'err', {
+            showDiscordJoin: isDiscordMissing,
+          });
           return;
         }
         form.reset();

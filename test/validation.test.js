@@ -2,15 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { RULES } from '../src/rules.js';
-import { validateGameResults, validateRegistration } from '../src/validation.js';
+import {
+  normalizeDiscordUsername,
+  validateDiscordMembers,
+  validateGameResults,
+  validateRegistration,
+} from '../src/validation.js';
 
-test('validateRegistration accepts valid duo and trims fields', () => {
+test('validateRegistration accepts valid duo, trims fields, and normalizes Discord usernames', () => {
   const res = validateRegistration(
     {
       teamName: '  Desert Duo  ',
       player1: '  FalconOne ',
       player2: ' OasisTwo ',
-      discord: ' falcon#0001 ',
+      discord1: '  @Falcon.One ',
+      discord2: '  Oasis_2 ',
     },
     []
   );
@@ -19,26 +25,84 @@ test('validateRegistration accepts valid duo and trims fields', () => {
     name: 'Desert Duo',
     player1: 'FalconOne',
     player2: 'OasisTwo',
-    discord: 'falcon#0001',
+    discord1: 'falcon.one',
+    discord2: 'oasis_2',
   });
+});
+
+test('validateRegistration enforces Discord username format and distinct handles', () => {
+  assert.equal(normalizeDiscordUsername('  @My_User.1 '), 'my_user.1');
+
+  const badInputs = [
+    // discriminator rejected
+    { discord1: 'falcon#0001', discord2: 'oasis_two' },
+    // double @ rejected (only one leading @ stripped)
+    { discord1: '@@falcon', discord2: 'oasis_two' },
+    // too short
+    { discord1: 'x', discord2: 'oasis_two' },
+    // too long (33 chars)
+    { discord1: 'a'.repeat(33), discord2: 'oasis_two' },
+    // invalid characters
+    { discord1: 'bad-user', discord2: 'oasis_two' },
+    { discord1: 'good_user', discord2: 'bad user' },
+    // missing discord2
+    { discord1: 'good_user' },
+    // same username after normalization
+    { discord1: '@SameUser', discord2: 'sameuser' },
+  ];
+
+  for (const extra of badInputs) {
+    const res = validateRegistration(
+      {
+        teamName: 'ValidTeam',
+        player1: 'PlayerOne',
+        player2: 'PlayerTwo',
+        ...extra,
+      },
+      []
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 400);
+  }
 });
 
 test('validateRegistration enforces field lengths, normalized duplicates, and team cap', () => {
   const existing = [
-    { id: 1, name: 'Falcons', player1: 'DesertFalcon!', player2: 'SandStorm' },
+    {
+      id: 1,
+      name: 'Falcons',
+      player1: 'DesertFalcon!',
+      player2: 'SandStorm',
+      discord1: 'falcon_one',
+      discord1Id: '101',
+      discord2: 'falcon_two',
+      discord2Id: '102',
+    },
   ];
 
   // Field lengths
   assert.equal(
     validateRegistration(
-      { teamName: 'A', player1: 'Player1', player2: 'Player2', discord: 'disc' },
+      {
+        teamName: 'A',
+        player1: 'Player1',
+        player2: 'Player2',
+        discord1: 'disc_one',
+        discord2: 'disc_two',
+      },
       existing
     ).status,
     400
   );
   assert.equal(
     validateRegistration(
-      { teamName: 'Valid', player1: 'ab', player2: 'Player2', discord: 'disc' },
+      {
+        teamName: 'Valid',
+        player1: 'ab',
+        player2: 'Player2',
+        discord1: 'disc_one',
+        discord2: 'disc_two',
+      },
       existing
     ).status,
     400
@@ -49,15 +113,9 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
         teamName: 'Valid',
         player1: 'Player1',
         player2: 'WayTooLongEpicName123',
-        discord: 'disc',
+        discord1: 'disc_one',
+        discord2: 'disc_two',
       },
-      existing
-    ).status,
-    400
-  );
-  assert.equal(
-    validateRegistration(
-      { teamName: 'Valid', player1: 'Player1', player2: 'Player2', discord: 'x' },
       existing
     ).status,
     400
@@ -69,7 +127,8 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
       teamName: 'Valid',
       player1: 'PlayerOne',
       player2: 'Pl\u0430yer\u041Ene',
-      discord: 'disc',
+      discord1: 'disc_one',
+      discord2: 'disc_two',
     },
     existing
   );
@@ -78,7 +137,13 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
 
   // Duplicate team name (case-insensitive)
   const dupTeam = validateRegistration(
-    { teamName: 'falcons', player1: 'NewP1', player2: 'NewP2', discord: 'disc' },
+    {
+      teamName: 'falcons',
+      player1: 'NewP1',
+      player2: 'NewP2',
+      discord1: 'disc_one',
+      discord2: 'disc_two',
+    },
     existing
   );
   assert.equal(dupTeam.ok, false);
@@ -90,7 +155,8 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
       teamName: 'OtherTeam',
       player1: 'DesertF\u0430lc\u043En\u01C3',
       player2: 'NewP2',
-      discord: 'disc',
+      discord1: 'disc_one',
+      discord2: 'disc_two',
     },
     existing
   );
@@ -103,13 +169,75 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
     name: `Team ${i + 1}`,
     player1: `P1_${i + 1}`,
     player2: `P2_${i + 1}`,
+    discord1: `d1_${i + 1}`,
+    discord1Id: `1000${i + 1}`,
+    discord2: `d2_${i + 1}`,
+    discord2Id: `2000${i + 1}`,
   }));
   const capped = validateRegistration(
-    { teamName: 'Waitlist', player1: 'LateP1', player2: 'LateP2', discord: 'late' },
+    {
+      teamName: 'Waitlist',
+      player1: 'LateP1',
+      player2: 'LateP2',
+      discord1: 'late_one',
+      discord2: 'late_two',
+    },
     full
   );
   assert.equal(capped.ok, false);
   assert.equal(capped.status, 409);
+});
+
+test('validateDiscordMembers rejects duplicate Discord user IDs across existing teams', () => {
+  const existing = [
+    {
+      id: 1,
+      name: 'Falcons',
+      discord1: 'falcon_one',
+      discord1Id: '101',
+      discord2: 'falcon_two',
+      discord2Id: '102',
+    },
+  ];
+
+  assert.equal(
+    validateDiscordMembers(
+      { id: '201', username: 'fresh_one' },
+      { id: '202', username: 'fresh_two' },
+      existing
+    ).ok,
+    true
+  );
+
+  // Same ID for both players
+  assert.equal(
+    validateDiscordMembers(
+      { id: '201', username: 'a' },
+      { id: '201', username: 'b' },
+      existing
+    ).status,
+    400
+  );
+
+  // Player 1 already registered as Player 2 on another team
+  assert.equal(
+    validateDiscordMembers(
+      { id: '102', username: 'falcon_two' },
+      { id: '202', username: 'fresh_two' },
+      existing
+    ).status,
+    400
+  );
+
+  // Player 2 already registered as Player 1 on another team
+  assert.equal(
+    validateDiscordMembers(
+      { id: '201', username: 'fresh_one' },
+      { id: '101', username: 'falcon_one' },
+      existing
+    ).status,
+    400
+  );
 });
 
 test('validateGameResults checks game range, team uniqueness, placement uniqueness, and kills', () => {

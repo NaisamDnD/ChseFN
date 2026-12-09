@@ -12,7 +12,7 @@ Cloudflare Workers + D1 web app for a free Middle East Duos Reload Fortnite tour
 ```bash
 npm install
 cp .dev.vars.example .dev.vars
-# Set ADMIN_PASSWORD in .dev.vars, then apply D1 migrations locally and start Wrangler:
+# Set ADMIN_PASSWORD and DISCORD_BOT_TOKEN in .dev.vars, then apply D1 migrations locally and start Wrangler:
 npm run db:local
 npm run dev
 ```
@@ -30,8 +30,28 @@ npm test
 | Variable / Binding | Required | Description |
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | Yes | Secret password for `/admin` and `/api/admin/*` (`Authorization: Bearer`). Set in `.dev.vars` locally and via `npx wrangler secret put ADMIN_PASSWORD` for production. |
+| `DISCORD_BOT_TOKEN` | Yes | Secret Discord bot token used to verify server membership on registration and assign/remove the Participant role. Set in `.dev.vars` locally and via `npx wrangler secret put DISCORD_BOT_TOKEN` for production. |
+| `DISCORD_GUILD_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the tournament Discord server ID. |
+| `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration and removed when a team is deleted. |
 | `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |
 | `ASSETS` | Yes | Cloudflare Workers static assets binding serving `./public`. |
+
+## Discord Bot Setup
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**.
+2. Go to **Bot**, click **Reset Token**, and copy the bot token (you will store it as `DISCORD_BOT_TOKEN`).
+3. Under **Bot → Privileged Gateway Intents**, enable **Server Members Intent** and save changes.
+4. Go to **OAuth2 → URL Generator**:
+   - Under **Scopes**, check **`bot`**.
+   - Under **Bot Permissions**, check **`Manage Roles`**.
+   - Open the generated URL and invite the bot to your tournament Discord server.
+5. In your Discord server settings (**Roles**):
+   - Create a **`Participant`** role (or use an existing one) and copy its Role ID (enable Discord Developer Mode → right-click role → **Copy Role ID**).
+   - Drag the bot's own role **above** the `Participant` role in the role list so Discord allows the bot to assign and remove it.
+6. Set the role ID in `wrangler.jsonc` under `vars.DISCORD_PARTICIPANT_ROLE_ID` and upload the bot token secret:
+   ```bash
+   npx wrangler secret put DISCORD_BOT_TOKEN
+   ```
 
 ## Deployment (Cloudflare Workers + D1)
 
@@ -39,9 +59,10 @@ npm test
    ```bash
    npx wrangler d1 create chsefn
    ```
-2. Set the production admin password secret:
+2. Set the production secrets (`ADMIN_PASSWORD` and `DISCORD_BOT_TOKEN`) and configure `DISCORD_PARTICIPANT_ROLE_ID` in `wrangler.jsonc`:
    ```bash
    npx wrangler secret put ADMIN_PASSWORD
+   npx wrangler secret put DISCORD_BOT_TOKEN
    ```
 3. Apply remote D1 migrations and deploy the Worker:
    ```bash
@@ -50,7 +71,7 @@ npm test
 
 ## Tournament Flow
 
-1. **Register on the site:** Share `/register`. Duos submit their team name, both exact Epic Games display names, and a Discord username (kept admin-only). Registered teams update live (`X/20`).
+1. **Register on the site:** Share `/register`. Both players must join the Discord server first. Duos submit their team name, both exact Epic Games display names, and both players' Discord usernames (kept admin-only). The worker verifies both Discord accounts are in the server and automatically assigns the `Participant` role to both players. Registered teams update live (`X/20`). Deleting a team in `/admin` automatically removes the `Participant` role from both players.
 2. **Record each Reload custom lobby:** Make sure **Record Replays** is enabled in Fortnite settings for the host/recorder.
    - **Important recording tip:** The recorder **must stay in the match until it completely finishes**. Getting eliminated early and spectating until the Victory Royale screen is completely fine — leaving back to the lobby early causes FNPR to export placements as `"-"` (incomplete recording).
 3. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.

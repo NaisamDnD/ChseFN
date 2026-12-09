@@ -677,14 +677,21 @@
         epicTd.append(p1, ' & ', p2);
         tr.appendChild(epicTd);
 
-        tr.appendChild(el('td', '', team.discord));
+        const discordTd = document.createElement('td');
+        discordTd.setAttribute('dir', 'auto');
+        const d1 = el('span', '', team.discord1);
+        d1.setAttribute('dir', 'auto');
+        const d2 = el('span', '', team.discord2);
+        d2.setAttribute('dir', 'auto');
+        discordTd.append(d1, ' & ', d2);
+        tr.appendChild(discordTd);
 
         const actionTd = el('td', 'num');
         const delBtn = el('button', 'fn-btn fn-btn-danger fn-btn-sm');
         delBtn.type = 'button';
         delBtn.appendChild(el('span', '', 'Delete'));
         delBtn.addEventListener('click', async () => {
-          if (!confirm(`Delete team "${team.name}" and all of its recorded game results?`)) {
+          if (!confirm(`Delete team "${team.name}", remove their Discord participant roles, and delete all of its recorded game results?`)) {
             return;
           }
           setStatus(teamsStatus, '');

@@ -16,5 +16,9 @@
       "database_id": "4c30edcf-3419-412f-8be3-bc9613202c9b",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "vars": {
+    "DISCORD_GUILD_ID": "1566742218893566064",
+    "DISCORD_PARTICIPANT_ROLE_ID": "REPLACE_WITH_ROLE_ID"
+  }
 }

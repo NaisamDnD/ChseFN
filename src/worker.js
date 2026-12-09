@@ -1,8 +1,13 @@
 import { createDb } from './db.js';
+import { createDiscord } from './discord.js';
 import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { leaderboard } from './scoring.js';
-import { validateGameResults, validateRegistration } from './validation.js';
+import {
+  validateDiscordMembers,
+  validateGameResults,
+  validateRegistration,
+} from './validation.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_IMPORT_BYTES = 1024 * 1024;
@@ -115,6 +120,26 @@ function publicTeam(team) {
   };
 }
 
+function createDiscordClient(env) {
+  return createDiscord({
+    token: env.DISCORD_BOT_TOKEN,
+    guildId: env.DISCORD_GUILD_ID,
+    roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
+    fetch: globalThis.fetch,
+  });
+}
+
+function discordFailureResponse(err) {
+  console.error('[worker] Discord API error:', {
+    status: err?.status,
+    message: err?.message,
+    body: err?.body,
+  });
+  return jsonResponse(503, {
+    error: 'Could not check Discord right now. Try again in a minute.',
+  });
+}
+
 async function handleApiRequest(request, env, url) {
   const db = createDb(env.DB);
   const { pathname } = url;
@@ -149,7 +174,67 @@ async function handleApiRequest(request, env, url) {
       return jsonResponse(check.status, { error: check.error });
     }
 
-    const created = await db.addTeam(check.value);
+    const discord = createDiscordClient(env);
+    let member1;
+    let member2;
+    try {
+      [member1, member2] = await Promise.all([
+        discord.findMember(check.value.discord1),
+        discord.findMember(check.value.discord2),
+      ]);
+    } catch (err) {
+      return discordFailureResponse(err);
+    }
+
+    const missing = [];
+    if (!member1) missing.push(check.value.discord1);
+    if (!member2) missing.push(check.value.discord2);
+    if (missing.length > 0) {
+      return jsonResponse(400, {
+        error: `Both players must be in the Discord server. Not found: ${missing.join(', ')}.`,
+        code: 'DISCORD_NOT_FOUND',
+      });
+    }
+
+    const memberCheck = validateDiscordMembers(member1, member2, existingTeams);
+    if (!memberCheck.ok) {
+      return jsonResponse(memberCheck.status, { error: memberCheck.error });
+    }
+
+    const roleResults = await Promise.allSettled([
+      discord.addRole(member1.id),
+      discord.addRole(member2.id),
+    ]);
+    const addedIds = [];
+    if (roleResults[0].status === 'fulfilled') addedIds.push(member1.id);
+    if (roleResults[1].status === 'fulfilled') addedIds.push(member2.id);
+    const failedRole = roleResults.find((r) => r.status === 'rejected');
+    if (failedRole) {
+      if (addedIds.length > 0) {
+        await Promise.allSettled(addedIds.map((id) => discord.removeRole(id)));
+      }
+      return discordFailureResponse(failedRole.reason);
+    }
+
+    let created;
+    try {
+      created = await db.addTeam({
+        name: check.value.name,
+        player1: check.value.player1,
+        player2: check.value.player2,
+        discord1: member1.username,
+        discord1Id: member1.id,
+        discord2: member2.username,
+        discord2Id: member2.id,
+      });
+    } catch (err) {
+      await Promise.allSettled([
+        discord.removeRole(member1.id),
+        discord.removeRole(member2.id),
+      ]);
+      throw err;
+    }
+
     return jsonResponse(201, { team: publicTeam(created) });
   }
 
@@ -201,6 +286,21 @@ async function handleApiRequest(request, env, url) {
       const id = Number(idParam);
       if (!Number.isSafeInteger(id) || id < 1) {
         return jsonResponse(400, { error: 'Query requires a valid numeric id' });
+      }
+
+      const team = await db.getTeam(id);
+      if (!team) {
+        return jsonResponse(404, { error: 'Team not found' });
+      }
+
+      const discord = createDiscordClient(env);
+      try {
+        await Promise.all([
+          discord.removeRole(team.discord1Id),
+          discord.removeRole(team.discord2Id),
+        ]);
+      } catch (err) {
+        return discordFailureResponse(err);
       }
 
       const deleted = await db.deleteTeam(id);

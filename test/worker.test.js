@@ -13,10 +13,16 @@ const FIXTURE_PATH = path.resolve(
   'fnpr-full.html'
 );
 
+const GUILD_ID = '1566742218893566064';
+const ROLE_ID = '777888999';
+
 function makeEnv(d1, adminPassword = 'test-admin-secret') {
   return {
     DB: d1,
     ADMIN_PASSWORD: adminPassword,
+    DISCORD_BOT_TOKEN: 'test-bot-token',
+    DISCORD_GUILD_ID: GUILD_ID,
+    DISCORD_PARTICIPANT_ROLE_ID: ROLE_ID,
   };
 }
 
@@ -31,133 +37,485 @@ function apiRequest(pathname, { method = 'GET', body, token } = {}) {
   });
 }
 
-test('worker handles registration, leaderboard with public teams, admin import, game save, and delete', async () => {
+function createDiscordFetchStub({
+  members = [],
+  onSearch,
+  onAddRole,
+  onRemoveRole,
+} = {}) {
+  const addedRoles = [];
+  const removedRoles = [];
+
+  const stubFetch = async (url, init = {}) => {
+    const parsed = new URL(url);
+    assert.equal(init.headers?.Authorization, 'Bot test-bot-token');
+
+    if (
+      init.method === 'GET' &&
+      parsed.pathname === `/api/v10/guilds/${GUILD_ID}/members/search`
+    ) {
+      const query = parsed.searchParams.get('query') || '';
+      if (onSearch) {
+        const custom = await onSearch(query);
+        if (custom) return custom;
+      }
+      const matches = members
+        .filter((m) => m.username.toLowerCase().startsWith(query.toLowerCase()))
+        .map((m) => ({ user: { id: m.id, username: m.username } }));
+      return new Response(JSON.stringify(matches), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const roleMatch = parsed.pathname.match(
+      new RegExp(`^/api/v10/guilds/${GUILD_ID}/members/([^/]+)/roles/${ROLE_ID}$`)
+    );
+    if (roleMatch && init.method === 'PUT') {
+      const userId = decodeURIComponent(roleMatch[1]);
+      if (onAddRole) {
+        const custom = await onAddRole(userId);
+        if (custom) return custom;
+      }
+      addedRoles.push(userId);
+      return new Response(null, { status: 204 });
+    }
+    if (roleMatch && init.method === 'DELETE') {
+      const userId = decodeURIComponent(roleMatch[1]);
+      if (onRemoveRole) {
+        const custom = await onRemoveRole(userId);
+        if (custom) return custom;
+      }
+      removedRoles.push(userId);
+      return new Response(null, { status: 204 });
+    }
+
+    throw new Error(`Unexpected fetch call: ${init.method} ${url}`);
+  };
+
+  return { stubFetch, addedRoles, removedRoles };
+}
+
+async function withStubbedFetch(stubFetch, fn) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = stubFetch;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test('worker handles Discord-verified registration, role assignment, leaderboard, admin import, game save, and delete', async () => {
   const d1 = createFakeD1();
   const env = makeEnv(d1);
+  const { stubFetch, addedRoles, removedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '101', username: 'falcon_p1' },
+      { id: '102', username: 'falcon_p2' },
+      { id: '201', username: 'oasis_p1' },
+      { id: '202', username: 'oasis_p2' },
+    ],
+  });
+
   try {
-    // Register two teams matching the FNPR fixture
-    const reg1 = await worker.fetch(
-      apiRequest('/api/register', {
-        method: 'POST',
-        body: {
-          teamName: 'Falcons',
-          player1: 'DesertFalcon!',
-          player2: 'Sand & Storm',
-          discord: 'falcon_lead',
-        },
-      }),
-      env
-    );
-    assert.equal(reg1.status, 201);
-    const { team: t1 } = await reg1.json();
-    assert.equal(t1.name, 'Falcons');
-    assert.equal('discord' in t1, false);
+    await withStubbedFetch(stubFetch, async () => {
+      // Register two teams matching the FNPR fixture
+      const reg1 = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Falcons',
+            player1: 'DesertFalcon!',
+            player2: 'Sand & Storm',
+            discord1: '@Falcon_P1',
+            discord2: 'falcon_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(reg1.status, 201);
+      const { team: t1 } = await reg1.json();
+      assert.equal(t1.name, 'Falcons');
+      assert.equal('discord' in t1, false);
+      assert.equal('discord1' in t1, false);
+      assert.equal('discord1Id' in t1, false);
+      assert.equal('discord2' in t1, false);
+      assert.equal('discord2Id' in t1, false);
+      assert.deepEqual([...addedRoles].sort(), ['101', '102']);
 
-    const reg2 = await worker.fetch(
-      apiRequest('/api/register', {
-        method: 'POST',
-        body: {
-          teamName: 'Oasis',
-          player1: 'صقر الصحراء',
-          player2: 'OasisRunner',
-          discord: 'oasis_lead',
-        },
-      }),
-      env
-    );
-    assert.equal(reg2.status, 201);
-    const { team: t2 } = await reg2.json();
+      const reg2 = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Oasis',
+            player1: 'صقر الصحراء',
+            player2: 'OasisRunner',
+            discord1: 'oasis_p1',
+            discord2: 'oasis_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(reg2.status, 201);
+      const { team: t2 } = await reg2.json();
+      assert.deepEqual([...addedRoles].sort(), ['101', '102', '201', '202']);
 
-    // GET /api/leaderboard includes public teams without discord
-    const lbRes = await worker.fetch(apiRequest('/api/leaderboard'), env);
-    assert.equal(lbRes.status, 200);
-    assert.equal(lbRes.headers.get('cache-control'), 'no-store');
-    const lb = await lbRes.json();
-    assert.equal(lb.teamCount, 2);
-    assert.equal(lb.teams.length, 2);
-    assert.equal('discord' in lb.teams[0], false);
-    assert.equal(lb.leaderboard.length, 2);
+      // GET /api/teams and GET /api/leaderboard do not expose Discord info
+      const teamsRes = await worker.fetch(apiRequest('/api/teams'), env);
+      assert.equal(teamsRes.status, 200);
+      const publicTeams = await teamsRes.json();
+      assert.equal('discord1' in publicTeams.teams[0], false);
+      assert.equal('discord1Id' in publicTeams.teams[0], false);
 
-    // Removed SSE route and unknown /api routes return 404 JSON
-    const streamRes = await worker.fetch(apiRequest('/api/stream'), env);
-    assert.equal(streamRes.status, 404);
-    assert.deepEqual(await streamRes.json(), { error: 'Not Found' });
+      const lbRes = await worker.fetch(apiRequest('/api/leaderboard'), env);
+      assert.equal(lbRes.status, 200);
+      assert.equal(lbRes.headers.get('cache-control'), 'no-store');
+      const lb = await lbRes.json();
+      assert.equal(lb.teamCount, 2);
+      assert.equal(lb.teams.length, 2);
+      assert.equal('discord1' in lb.teams[0], false);
+      assert.equal('discord2' in lb.teams[0], false);
+      assert.equal('discord1Id' in lb.teams[0], false);
+      assert.equal(lb.leaderboard.length, 2);
 
-    // Unauthorized admin request returns 401
-    const unauth = await worker.fetch(apiRequest('/api/admin/teams'), env);
-    assert.equal(unauth.status, 401);
+      // Removed SSE route and unknown /api routes return 404 JSON
+      const streamRes = await worker.fetch(apiRequest('/api/stream'), env);
+      assert.equal(streamRes.status, 404);
+      assert.deepEqual(await streamRes.json(), { error: 'Not Found' });
 
-    const wrongPw = await worker.fetch(
-      apiRequest('/api/admin/teams', { token: 'wrong-password' }),
-      env
-    );
-    assert.equal(wrongPw.status, 401);
+      // Unauthorized admin request returns 401
+      const unauth = await worker.fetch(apiRequest('/api/admin/teams'), env);
+      assert.equal(unauth.status, 401);
 
-    // Authorized GET /api/admin/teams includes discord
-    const adminTeamsRes = await worker.fetch(
-      apiRequest('/api/admin/teams', { token: 'test-admin-secret' }),
-      env
-    );
-    assert.equal(adminTeamsRes.status, 200);
-    const adminTeams = await adminTeamsRes.json();
-    assert.equal(adminTeams.teams.length, 2);
-    assert.equal(adminTeams.teams[0].discord, 'falcon_lead');
+      const wrongPw = await worker.fetch(
+        apiRequest('/api/admin/teams', { token: 'wrong-password' }),
+        env
+      );
+      assert.equal(wrongPw.status, 401);
 
-    // Import FNPR fixture
-    const html = fs.readFileSync(FIXTURE_PATH, 'utf8');
-    const importRes = await worker.fetch(
-      apiRequest('/api/admin/import', {
-        method: 'POST',
-        token: 'test-admin-secret',
-        body: { html },
-      }),
-      env
-    );
-    assert.equal(importRes.status, 200);
-    const imported = await importRes.json();
-    assert.equal(imported.mode, 'Duos');
-    assert.equal(imported.rows.length, 3);
-    assert.equal(imported.rows[0].teamId, t1.id);
-    assert.equal(imported.rows[1].teamId, t2.id);
+      // Authorized GET /api/admin/teams includes both Discord handles and IDs
+      const adminTeamsRes = await worker.fetch(
+        apiRequest('/api/admin/teams', { token: 'test-admin-secret' }),
+        env
+      );
+      assert.equal(adminTeamsRes.status, 200);
+      const adminTeams = await adminTeamsRes.json();
+      assert.equal(adminTeams.teams.length, 2);
+      assert.equal(adminTeams.teams[0].discord1, 'falcon_p1');
+      assert.equal(adminTeams.teams[0].discord1Id, '101');
+      assert.equal(adminTeams.teams[0].discord2, 'falcon_p2');
+      assert.equal(adminTeams.teams[0].discord2Id, '102');
 
-    // Save Game 1
-    const putRes = await worker.fetch(
-      apiRequest('/api/admin/games/1', {
-        method: 'PUT',
-        token: 'test-admin-secret',
-        body: {
-          results: [
-            { teamId: t1.id, placement: 1, kills: 9 },
-            { teamId: t2.id, placement: 2, kills: 7 },
-          ],
-        },
-      }),
-      env
-    );
-    assert.equal(putRes.status, 200);
-    assert.deepEqual(await putRes.json(), { ok: true, game: 1, saved: 2 });
+      // Import FNPR fixture
+      const html = fs.readFileSync(FIXTURE_PATH, 'utf8');
+      const importRes = await worker.fetch(
+        apiRequest('/api/admin/import', {
+          method: 'POST',
+          token: 'test-admin-secret',
+          body: { html },
+        }),
+        env
+      );
+      assert.equal(importRes.status, 200);
+      const imported = await importRes.json();
+      assert.equal(imported.mode, 'Duos');
+      assert.equal(imported.rows.length, 3);
+      assert.equal(imported.rows[0].teamId, t1.id);
+      assert.equal(imported.rows[1].teamId, t2.id);
 
-    // Leaderboard reflects saved scores
-    const lbAfter = await (await worker.fetch(apiRequest('/api/leaderboard'), env)).json();
-    assert.equal(lbAfter.leaderboard[0].teamId, t1.id);
-    assert.equal(lbAfter.leaderboard[0].points, 43); // 25 + 9 kills x 2
-    assert.equal(lbAfter.leaderboard[1].teamId, t2.id);
-    assert.equal(lbAfter.leaderboard[1].points, 34); // 20 + 7 kills x 2
+      // Save Game 1
+      const putRes = await worker.fetch(
+        apiRequest('/api/admin/games/1', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [
+              { teamId: t1.id, placement: 1, kills: 9 },
+              { teamId: t2.id, placement: 2, kills: 7 },
+            ],
+          },
+        }),
+        env
+      );
+      assert.equal(putRes.status, 200);
+      assert.deepEqual(await putRes.json(), { ok: true, game: 1, saved: 2 });
 
-    // Delete team
-    const delRes = await worker.fetch(
-      apiRequest(`/api/admin/teams?id=${t1.id}`, {
-        method: 'DELETE',
-        token: 'test-admin-secret',
-      }),
-      env
-    );
-    assert.equal(delRes.status, 200);
-    assert.deepEqual(await delRes.json(), { ok: true });
+      // Leaderboard reflects saved scores
+      const lbAfter = await (await worker.fetch(apiRequest('/api/leaderboard'), env)).json();
+      assert.equal(lbAfter.leaderboard[0].teamId, t1.id);
+      assert.equal(lbAfter.leaderboard[0].points, 43); // 25 + 9 kills x 2
+      assert.equal(lbAfter.leaderboard[1].teamId, t2.id);
+      assert.equal(lbAfter.leaderboard[1].points, 34); // 20 + 7 kills x 2
 
-    const teamsAfter = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
-    assert.equal(teamsAfter.count, 1);
-    assert.equal(teamsAfter.teams[0].id, t2.id);
+      // Delete team removes both roles and deletes team
+      const delRes = await worker.fetch(
+        apiRequest(`/api/admin/teams?id=${t1.id}`, {
+          method: 'DELETE',
+          token: 'test-admin-secret',
+        }),
+        env
+      );
+      assert.equal(delRes.status, 200);
+      assert.deepEqual(await delRes.json(), { ok: true });
+      assert.deepEqual([...removedRoles].sort(), ['101', '102']);
+
+      const teamsAfter = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teamsAfter.count, 1);
+      assert.equal(teamsAfter.teams[0].id, t2.id);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('registration rejects missing Discord member with 400, stores nothing, and adds no role', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    members: [{ id: '101', username: 'present_user' }],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const res = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Ghost Duo',
+            player1: 'EpicOne',
+            player2: 'EpicTwo',
+            discord1: 'present_user',
+            discord2: 'missing_user',
+          },
+        }),
+        env
+      );
+      assert.equal(res.status, 400);
+      const data = await res.json();
+      assert.match(data.error, /Both players must be in the Discord server/);
+      assert.match(data.error, /missing_user/);
+      assert.equal(addedRoles.length, 0);
+
+      const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teams.count, 0);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('registration returns 503 and stores nothing when Discord API returns 500', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    onSearch: () => new Response('Discord outage', { status: 500 }),
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const res = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Outage Duo',
+            player1: 'EpicOne',
+            player2: 'EpicTwo',
+            discord1: 'alice',
+            discord2: 'bob',
+          },
+        }),
+        env
+      );
+      assert.equal(res.status, 503);
+      assert.deepEqual(await res.json(), {
+        error: 'Could not check Discord right now. Try again in a minute.',
+      });
+      assert.equal(addedRoles.length, 0);
+
+      const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teams.count, 0);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('registration rejects same Discord user on two teams', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, addedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '101', username: 'player_a' },
+      { id: '102', username: 'player_b' },
+      { id: '103', username: 'player_c' },
+    ],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const first = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Team One',
+            player1: 'EpicOne',
+            player2: 'EpicTwo',
+            discord1: 'player_a',
+            discord2: 'player_b',
+          },
+        }),
+        env
+      );
+      assert.equal(first.status, 201);
+      assert.equal(addedRoles.length, 2);
+
+      // player_b tries to register again on another team as player 1
+      const second = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Team Two',
+            player1: 'EpicThree',
+            player2: 'EpicFour',
+            discord1: 'player_b',
+            discord2: 'player_c',
+          },
+        }),
+        env
+      );
+      assert.equal(second.status, 400);
+      const data = await second.json();
+      assert.match(data.error, /player_b/);
+      assert.equal(addedRoles.length, 2);
+
+      const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(teams.count, 1);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('delete team returns 503 and keeps team if Discord role removal fails, but succeeds on 404', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  let removeStatus = 500;
+  const { stubFetch, removedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '301', username: 'keep_p1' },
+      { id: '302', username: 'keep_p2' },
+    ],
+    onRemoveRole: (userId) => {
+      if (removeStatus === 500) {
+        return new Response('Internal Discord Error', { status: 500 });
+      }
+      if (removeStatus === 404 && userId === '301') {
+        return new Response(JSON.stringify({ code: 10007, message: 'Unknown Member' }), {
+          status: 404,
+        });
+      }
+      return null;
+    },
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const reg = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Retry Squad',
+            player1: 'RetryOne',
+            player2: 'RetryTwo',
+            discord1: 'keep_p1',
+            discord2: 'keep_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(reg.status, 201);
+      const { team } = await reg.json();
+
+      // 500 from Discord keeps team in DB so admin can retry
+      const failedDel = await worker.fetch(
+        apiRequest(`/api/admin/teams?id=${team.id}`, {
+          method: 'DELETE',
+          token: 'test-admin-secret',
+        }),
+        env
+      );
+      assert.equal(failedDel.status, 503);
+      const stillThere = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(stillThere.count, 1);
+
+      // 404 Unknown Member on one player is treated as done and deletes team
+      removeStatus = 404;
+      const okDel = await worker.fetch(
+        apiRequest(`/api/admin/teams?id=${team.id}`, {
+          method: 'DELETE',
+          token: 'test-admin-secret',
+        }),
+        env
+      );
+      assert.equal(okDel.status, 200);
+      assert.deepEqual(removedRoles, ['302']);
+      const afterDel = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
+      assert.equal(afterDel.count, 0);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('registration rolls back roles if DB insert fails', async () => {
+  const d1 = createFakeD1();
+  const failingD1 = {
+    prepare(sql) {
+      const stmt = d1.prepare(sql);
+      if (/INSERT INTO teams/i.test(sql)) {
+        return {
+          bind() {
+            return {
+              async run() {
+                throw new Error('simulated DB write failure');
+              },
+            };
+          },
+        };
+      }
+      return stmt;
+    },
+    batch: (...args) => d1.batch(...args),
+  };
+
+  const env = makeEnv(failingD1);
+  const { stubFetch, addedRoles, removedRoles } = createDiscordFetchStub({
+    members: [
+      { id: '401', username: 'rb_p1' },
+      { id: '402', username: 'rb_p2' },
+    ],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const res = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Rollback Duo',
+            player1: 'RollOne',
+            player2: 'RollTwo',
+            discord1: 'rb_p1',
+            discord2: 'rb_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(res.status, 500);
+      assert.deepEqual([...addedRoles].sort(), ['401', '402']);
+      assert.deepEqual([...removedRoles].sort(), ['401', '402']);
+    });
   } finally {
     d1.close();
   }
