@@ -1,18 +1,23 @@
 # ChseFN — Fortnite Duos Reload Tournament Site
 
-Minimal, zero-dependency Node.js web app for a free Middle East Duos Reload Fortnite tournament (20 duo teams = 40 players, 6 games). Teams register directly on the site, the admin imports per-game results from [FNPR](https://fnpr.site) replay exports (with manual entry as fallback), and the leaderboard updates live over SSE.
+Cloudflare Workers + D1 web app for a free Middle East Duos Reload Fortnite tournament (20 duo teams = 40 players, 6 games). Teams register directly on the site, the admin imports per-game results from [FNPR](https://fnpr.site) replay exports (with manual entry as fallback), and the leaderboard refreshes automatically every 5 seconds.
 
 ## Requirements
 
-- **Node.js 22+** (uses built-in `node:sqlite`, `node:http`, and `node:test`; no `npm install` needed).
+- **Node.js 22+** (used by `wrangler` and built-in `node:test` / `node:sqlite` tests).
+- A Cloudflare account for deployment (via `wrangler`).
 
-## Quick Start
+## Quick Start (Local Development)
 
 ```bash
-cp .env.example .env
-# Edit .env or export ADMIN_PASSWORD, then run:
-ADMIN_PASSWORD=your-secret npm start
+npm install
+cp .dev.vars.example .dev.vars
+# Set ADMIN_PASSWORD in .dev.vars, then apply D1 migrations locally and start Wrangler:
+npm run db:local
+npm run dev
 ```
+
+Wrangler serves the app locally at `http://localhost:8787` (static assets from `public/`, API routes from `src/worker.js`, and local D1 SQLite storage under `.wrangler/`).
 
 Run tests:
 
@@ -20,31 +25,36 @@ Run tests:
 npm test
 ```
 
-> **Schema note:** If you have an old `data.db` from a previous version, delete `data.db`, `data.db-wal`, and `data.db-shm` before starting the server so the updated `teams` and `results` tables are created cleanly.
+## Secrets & Configuration
 
-## Environment Variables
+| Variable / Binding | Required | Description |
+| --- | --- | --- |
+| `ADMIN_PASSWORD` | Yes | Secret password for `/admin` and `/api/admin/*` (`Authorization: Bearer`). Set in `.dev.vars` locally and via `npx wrangler secret put ADMIN_PASSWORD` for production. |
+| `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |
+| `ASSETS` | Yes | Cloudflare Workers static assets binding serving `./public`. |
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `ADMIN_PASSWORD` | Yes | — | Password for `/admin.html` and `/api/admin/*` (`Authorization: Bearer`). Server refuses to start if unset. |
-| `PORT` | No | `3000` | HTTP listening port. |
-| `DB_PATH` | No | `./data.db` | Path to the SQLite database file. |
+## Deployment (Cloudflare Workers + D1)
 
-## Deployment
-
-Deploy on any Node 22+ host (Railway, Render, Fly.io, or a VPS):
-
-- Start command: `npm start`
-- Set `ADMIN_PASSWORD` in your host's environment settings.
-- **Persistent disk:** Mount a persistent volume and point `DB_PATH` to it (e.g. `/data/chsefn.db`) so registrations and game results survive restarts and redeploys.
+1. Create the D1 database and put its `database_id` into `wrangler.jsonc`:
+   ```bash
+   npx wrangler d1 create chsefn
+   ```
+2. Set the production admin password secret:
+   ```bash
+   npx wrangler secret put ADMIN_PASSWORD
+   ```
+3. Apply remote D1 migrations and deploy the Worker:
+   ```bash
+   npm run deploy
+   ```
 
 ## Tournament Flow
 
-1. **Register on the site:** Share `/register.html`. Duos submit their team name, both exact Epic Games display names, and a Discord username (kept admin-only). Registered teams appear live (`X/20`).
+1. **Register on the site:** Share `/register`. Duos submit their team name, both exact Epic Games display names, and a Discord username (kept admin-only). Registered teams update live (`X/20`).
 2. **Record each Reload custom lobby:** Make sure **Record Replays** is enabled in Fortnite settings for the host/recorder.
    - **Important recording tip:** The recorder **must stay in the match until it completely finishes**. Getting eliminated early and spectating until the Victory Royale screen is completely fine — leaving back to the lobby early causes FNPR to export placements as `"-"` (incomplete recording).
 3. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.
-4. **Import, review, and save:** Open `/admin.html`, select the game (1–6), and upload the FNPR `.html` file.
+4. **Import, review, and save:** Open `/admin`, select the game (1–6), and upload the FNPR `.html` file.
    - Player names are matched automatically (including Unicode/Cyrillic look-alikes), bot-only teams are dropped, and any unmatched rows or missing registered teams are highlighted for review.
-   - Fix any unmatched team dropdowns or missing placements, then click **Save game**. The live leaderboard at `/` updates immediately for all viewers over SSE.
-5. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual entry** on `/admin.html` to fill the same table with all registered teams and enter placements and kills by hand.
+   - Fix any unmatched team dropdowns or missing placements, then click **Save game**. The live leaderboard at `/` updates automatically for all viewers.
+5. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual entry** on `/admin` to fill the same table with all registered teams and enter placements and kills by hand.

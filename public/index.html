@@ -740,13 +740,10 @@
       }
     }
 
-    const stream = new EventSource('/api/stream');
-    stream.onopen = () => setLive(true);
-    stream.onmessage = (event) => {
-      setLive(true);
-      render(JSON.parse(event.data));
-    };
-    stream.onerror = () => setLive(false);
+    window.CHSE_SITE.createPoller({
+      onData: render,
+      onStatus: setLive,
+    });
   </script>
 </body>
 </html>

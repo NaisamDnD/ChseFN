@@ -159,7 +159,7 @@
               </div>
               <div class="checklist-item">
                 <svg aria-hidden="true"><use href="#ico-trophy"/></svg>
-                <span>Saving a game pushes live standings to all viewers immediately via SSE.</span>
+                <span>Saving a game updates live standings for all viewers automatically.</span>
               </div>
             </div>
           </section>
@@ -312,6 +312,7 @@
     </div>
   </div>
 
+  <script src="/site.js"></script>
   <script>
     const STORAGE_KEY = 'chsefn_admin_password';
 
@@ -362,54 +363,51 @@
     const teamsBody = document.getElementById('teams-body');
     const teamsStatus = document.getElementById('teams-status');
 
+    let isAuthenticated = false;
     let registeredTeams = [];
     let savedResults = [];
     let totalGames = 6;
     let maxTeams = 20;
     let previewRows = [];
 
-    // Populate public summary card and standings snapshot while locked
-    fetch('/api/leaderboard')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return;
-        const pubTeams = document.getElementById('public-teams-count');
-        const pubMode = document.getElementById('public-mode');
-        const pubGames = document.getElementById('public-games');
-        const pubPpk = document.getElementById('public-ppk');
-        const pubBody = document.getElementById('public-standings-body');
-        if (pubTeams) pubTeams.textContent = `${data.teamCount} / ${data.maxTeams}`;
-        if (pubMode && data.mode) pubMode.textContent = data.mode;
-        if (pubGames) pubGames.textContent = String(data.games);
-        if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill`;
-        if (pubBody) {
-          pubBody.replaceChildren();
-          const top = (data.leaderboard || []).slice(0, 6);
-          if (!top.length) {
+    function renderPublicOverview(data) {
+      if (!data) return;
+      const pubTeams = document.getElementById('public-teams-count');
+      const pubMode = document.getElementById('public-mode');
+      const pubGames = document.getElementById('public-games');
+      const pubPpk = document.getElementById('public-ppk');
+      const pubBody = document.getElementById('public-standings-body');
+      if (pubTeams) pubTeams.textContent = `${data.teamCount} / ${data.maxTeams}`;
+      if (pubMode && data.mode) pubMode.textContent = data.mode;
+      if (pubGames) pubGames.textContent = String(data.games);
+      if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill`;
+      if (pubBody) {
+        pubBody.replaceChildren();
+        const top = (data.leaderboard || []).slice(0, 6);
+        if (!top.length) {
+          const tr = document.createElement('tr');
+          const td = el('td', 'empty-state', 'No teams registered yet. Open slots will appear here as teams join.');
+          td.colSpan = 6;
+          tr.appendChild(td);
+          pubBody.appendChild(tr);
+        } else {
+          for (const row of top) {
             const tr = document.createElement('tr');
-            const td = el('td', 'empty-state', 'No teams registered yet. Open slots will appear here as teams join.');
-            td.colSpan = 6;
-            tr.appendChild(td);
+            tr.appendChild(el('td', '', row.rank));
+            const nameTd = el('td', 'team-name', row.name);
+            nameTd.setAttribute('dir', 'auto');
+            tr.appendChild(nameTd);
+            const playersTd = el('td', '', (row.players || []).join(' & '));
+            playersTd.setAttribute('dir', 'auto');
+            tr.appendChild(playersTd);
+            tr.appendChild(el('td', 'num', row.wins));
+            tr.appendChild(el('td', 'num', row.kills));
+            tr.appendChild(el('td', 'num', row.points));
             pubBody.appendChild(tr);
-          } else {
-            for (const row of top) {
-              const tr = document.createElement('tr');
-              tr.appendChild(el('td', '', row.rank));
-              const nameTd = el('td', 'team-name', row.name);
-              nameTd.setAttribute('dir', 'auto');
-              tr.appendChild(nameTd);
-              const playersTd = el('td', '', (row.players || []).join(' & '));
-              playersTd.setAttribute('dir', 'auto');
-              tr.appendChild(playersTd);
-              tr.appendChild(el('td', 'num', row.wins));
-              tr.appendChild(el('td', 'num', row.kills));
-              tr.appendChild(el('td', 'num', row.points));
-              pubBody.appendChild(tr);
-            }
           }
         }
-      })
-      .catch(() => {});
+      }
+    }
 
     function getPassword() {
       return sessionStorage.getItem(STORAGE_KEY) || '';
@@ -421,6 +419,7 @@
     }
 
     function setAuthenticated(authenticated) {
+      isAuthenticated = authenticated;
       authCard.hidden = authenticated;
       adminKpis.hidden = !authenticated;
       gameStrip.hidden = !authenticated;
@@ -696,7 +695,7 @@
               r.teamId === team.id ? { ...r, teamId: null, reason: 'Team was deleted' } : r
             );
             setStatus(teamsStatus, `Deleted team "${team.name}".`, 'ok');
-            await refreshAdminData();
+            await poller.refresh();
             if (previewRows.length) renderPreview();
           } catch (err) {
             if (err.status === 401) return handleAuthLoss();
@@ -710,8 +709,7 @@
       });
     }
 
-    async function refreshAdminData() {
-      const data = await api('/api/admin/teams');
+    function applyAdminData(data) {
       registeredTeams = data.teams;
       savedResults = data.results;
       totalGames = data.games;
@@ -719,6 +717,11 @@
       renderKpis();
       renderGameSelector();
       renderTeamsTable();
+    }
+
+    async function refreshAdminData() {
+      const data = await api('/api/admin/teams');
+      applyAdminData(data);
     }
 
     async function signInWithPassword(password) {
@@ -747,6 +750,7 @@
       setAuthenticated(false);
       setStatus(gameStatus, '');
       setStatus(teamsStatus, '');
+      poller.refresh();
     });
 
     gameSelect.addEventListener('change', () => {
@@ -886,13 +890,36 @@
           `Saved ${data.saved} team result(s) for Game ${data.game}. Leaderboard updated live.`,
           'ok'
         );
-        await refreshAdminData();
+        await poller.refresh();
       } catch (err) {
         if (err.status === 401) return handleAuthLoss();
         setStatus(gameStatus, err.message, 'err');
       } finally {
         saveGameBtn.disabled = false;
       }
+    });
+
+    const poller = window.CHSE_SITE.createPoller({
+      fetcher: async () => {
+        if (isAuthenticated) {
+          return { kind: 'admin', data: await api('/api/admin/teams') };
+        }
+        const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+        return { kind: 'public', data: await res.json() };
+      },
+      onData: (result) => {
+        if (result.kind === 'admin') {
+          if (isAuthenticated) applyAdminData(result.data);
+        } else {
+          renderPublicOverview(result.data);
+        }
+      },
+      onError: (err) => {
+        if (isAuthenticated && err && err.status === 401) {
+          handleAuthLoss();
+        }
+      },
     });
 
     if (getPassword()) {

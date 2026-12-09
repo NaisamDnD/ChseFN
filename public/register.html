@@ -420,6 +420,7 @@
         }
         form.reset();
         setStatus(`Registered "${data.team.name}" successfully.`, 'ok');
+        await poller.refresh();
       } catch {
         setStatus('Network error while registering. Please try again.', 'err');
       } finally {
@@ -427,17 +428,12 @@
       }
     });
 
-    const stream = new EventSource('/api/stream');
-    stream.onopen = () => {
-      teamCounter.dataset.state = 'live';
-    };
-    stream.onmessage = (event) => {
-      teamCounter.dataset.state = 'live';
-      renderTeams(JSON.parse(event.data));
-    };
-    stream.onerror = () => {
-      teamCounter.dataset.state = 'reconnecting';
-    };
+    const poller = window.CHSE_SITE.createPoller({
+      onData: renderTeams,
+      onStatus: (connected) => {
+        teamCounter.dataset.state = connected ? 'live' : 'reconnecting';
+      },
+    });
   </script>
 </body>
 </html>

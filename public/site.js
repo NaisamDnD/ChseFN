@@ -1,10 +1,110 @@
 /* Shared tournament site config and UI helpers */
 const EVENT_DATE_TEXT = 'Date announced on Discord';
 const DISCORD_INVITE_URL = 'https://discord.gg/A8E35Mv6HU';
+const DEFAULT_POLL_MS = 5000;
+
+function createPoller({
+  url = '/api/leaderboard',
+  fetcher,
+  intervalMs = DEFAULT_POLL_MS,
+  onData,
+  onStatus,
+  onError,
+} = {}) {
+  let timerId = null;
+  let stopped = false;
+  let inFlight = false;
+  let queued = false;
+  let currentPromise = null;
+
+  function clearTimer() {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  }
+
+  function scheduleNext() {
+    clearTimer();
+    if (stopped || document.hidden) return;
+    timerId = setTimeout(() => {
+      timerId = null;
+      poll();
+    }, intervalMs);
+  }
+
+  async function runFetch() {
+    if (fetcher) return fetcher();
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) {
+      const err = new Error(`Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  function poll() {
+    if (stopped) return Promise.resolve();
+    clearTimer();
+    if (inFlight) {
+      queued = true;
+      return currentPromise;
+    }
+    inFlight = true;
+    currentPromise = (async () => {
+      try {
+        const data = await runFetch();
+        if (stopped) return;
+        if (onStatus) onStatus(true);
+        if (onData) onData(data);
+      } catch (err) {
+        if (stopped) return;
+        if (onStatus) onStatus(false);
+        if (onError) onError(err);
+      } finally {
+        inFlight = false;
+        if (!stopped && queued) {
+          queued = false;
+          return poll();
+        }
+        scheduleNext();
+      }
+    })();
+    return currentPromise;
+  }
+
+  function onVisibilityChange() {
+    if (stopped) return;
+    if (document.hidden) {
+      clearTimer();
+    } else {
+      poll();
+    }
+  }
+
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  if (!document.hidden) {
+    poll();
+  }
+
+  return {
+    refresh() {
+      return poll();
+    },
+    stop() {
+      stopped = true;
+      clearTimer();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    },
+  };
+}
 
 window.CHSE_SITE = Object.freeze({
   EVENT_DATE_TEXT,
   DISCORD_INVITE_URL,
+  createPoller,
 });
 
 (() => {

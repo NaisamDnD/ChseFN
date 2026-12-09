@@ -3,4 +3,6 @@ node_modules
 *.db-wal
 *.db-shm
 .env
+.dev.vars
+.wrangler/
 .taste-skill/

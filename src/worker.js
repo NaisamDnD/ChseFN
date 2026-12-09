@@ -1,0 +1,315 @@
+import { createDb } from './db.js';
+import { matchTeams, parseFnpr } from './fnpr.js';
+import { RULES } from './rules.js';
+import { leaderboard } from './scoring.js';
+import { validateGameResults, validateRegistration } from './validation.js';
+
+const MAX_BODY_BYTES = 16 * 1024;
+const MAX_IMPORT_BYTES = 1024 * 1024;
+
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+
+async function sha256(value) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    textEncoder.encode(value)
+  );
+  return new Uint8Array(digest);
+}
+
+function timingSafeEqualBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function isAuthorized(request, env) {
+  const expected = env.ADMIN_PASSWORD;
+  if (typeof expected !== 'string' || expected.length === 0) return false;
+  const header = request.headers.get('authorization');
+  if (!header || !header.startsWith('Bearer ')) return false;
+  const candidate = header.slice('Bearer '.length);
+  // Compare fixed-size SHA-256 digests so comparison never leaks password length.
+  const [candidateHash, expectedHash] = await Promise.all([
+    sha256(candidate),
+    sha256(expected),
+  ]);
+  return timingSafeEqualBytes(candidateHash, expectedHash);
+}
+
+function jsonResponse(status, data) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
+  const contentLength = request.headers.get('content-length');
+  if (
+    contentLength !== null &&
+    /^\d+$/.test(contentLength) &&
+    Number(contentLength) > maxBytes
+  ) {
+    const err = new Error('Request body too large');
+    err.status = 413;
+    throw err;
+  }
+
+  if (!request.body) {
+    const err = new Error('Invalid JSON body');
+    err.status = 400;
+    throw err;
+  }
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        const err = new Error('Request body too large');
+        err.status = 413;
+        throw err;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  const raw = textDecoder.decode(combined);
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const err = new Error('Invalid JSON body');
+    err.status = 400;
+    throw err;
+  }
+}
+
+function publicTeam(team) {
+  return {
+    id: team.id,
+    name: team.name,
+    player1: team.player1,
+    player2: team.player2,
+  };
+}
+
+async function handleApiRequest(request, env, url) {
+  const db = createDb(env.DB);
+  const { pathname } = url;
+  const { method } = request;
+
+  if (pathname === '/api/teams') {
+    if (method !== 'GET') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+    const teams = (await db.listTeams()).map(publicTeam);
+    return jsonResponse(200, {
+      teams,
+      count: teams.length,
+      maxTeams: RULES.maxTeams,
+    });
+  }
+
+  if (pathname === '/api/register') {
+    if (method !== 'POST') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+    let body;
+    try {
+      body = await readJsonBody(request);
+    } catch (err) {
+      return jsonResponse(err.status || 400, { error: err.message });
+    }
+
+    const existingTeams = await db.listTeams();
+    const check = validateRegistration(body, existingTeams);
+    if (!check.ok) {
+      return jsonResponse(check.status, { error: check.error });
+    }
+
+    const created = await db.addTeam(check.value);
+    return jsonResponse(201, { team: publicTeam(created) });
+  }
+
+  if (pathname === '/api/leaderboard') {
+    if (method !== 'GET') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+    const [rawTeams, results] = await Promise.all([
+      db.listTeams(),
+      db.listResults(),
+    ]);
+    const teams = rawTeams.map(publicTeam);
+    return jsonResponse(200, {
+      leaderboard: leaderboard(teams, results),
+      teams,
+      teamCount: teams.length,
+      maxTeams: RULES.maxTeams,
+      games: RULES.games,
+      mode: RULES.mode,
+      placementPoints: RULES.placementPoints,
+      pointsPerKill: RULES.pointsPerKill,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  if (pathname === '/api/admin/teams') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+
+    if (method === 'GET') {
+      const [teams, results] = await Promise.all([
+        db.listTeams(),
+        db.listResults(),
+      ]);
+      return jsonResponse(200, {
+        teams,
+        results,
+        games: RULES.games,
+        maxTeams: RULES.maxTeams,
+      });
+    }
+
+    if (method === 'DELETE') {
+      const idParam = url.searchParams.get('id');
+      if (!idParam || !/^\d+$/.test(idParam)) {
+        return jsonResponse(400, { error: 'Query requires a valid numeric id' });
+      }
+      const id = Number(idParam);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        return jsonResponse(400, { error: 'Query requires a valid numeric id' });
+      }
+
+      const deleted = await db.deleteTeam(id);
+      if (!deleted) {
+        return jsonResponse(404, { error: 'Team not found' });
+      }
+      return jsonResponse(200, { ok: true });
+    }
+
+    return jsonResponse(405, { error: 'Method Not Allowed' });
+  }
+
+  if (pathname === '/api/admin/import') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    if (method !== 'POST') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+
+    let body;
+    try {
+      body = await readJsonBody(request, MAX_IMPORT_BYTES);
+    } catch (err) {
+      return jsonResponse(err.status || 400, { error: err.message });
+    }
+
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      typeof body.html !== 'string' ||
+      !body.html.trim()
+    ) {
+      return jsonResponse(400, { error: 'html must be a non-empty string' });
+    }
+
+    let parsed;
+    try {
+      parsed = parseFnpr(body.html);
+    } catch (err) {
+      return jsonResponse(400, { error: err.message });
+    }
+
+    const matched = matchTeams(parsed, await db.listTeams());
+    return jsonResponse(200, {
+      sessionId: parsed.sessionId,
+      mode: parsed.mode,
+      rows: matched.rows,
+      missingTeams: matched.missingTeams,
+    });
+  }
+
+  const gameMatch = pathname.match(/^\/api\/admin\/games\/([^/]+)$/);
+  if (gameMatch) {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    if (method !== 'PUT') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+
+    const rawGame = gameMatch[1];
+    if (!/^\d+$/.test(rawGame)) {
+      return jsonResponse(400, {
+        error: `game must be an integer between 1 and ${RULES.games}`,
+      });
+    }
+    const game = Number(rawGame);
+
+    let body;
+    try {
+      body = await readJsonBody(request);
+    } catch (err) {
+      return jsonResponse(err.status || 400, { error: err.message });
+    }
+
+    const existingTeamIds = new Set((await db.listTeams()).map((t) => t.id));
+    const check = validateGameResults(game, body, existingTeamIds);
+    if (!check.ok) {
+      return jsonResponse(400, { error: check.error });
+    }
+
+    await db.replaceGameResults(game, check.results);
+    return jsonResponse(200, { ok: true, game, saved: check.results.length });
+  }
+
+  return jsonResponse(404, { error: 'Not Found' });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      try {
+        return await handleApiRequest(request, env, url);
+      } catch (err) {
+        console.error('[worker] Unhandled request error:', err);
+        return jsonResponse(500, { error: 'Internal Server Error' });
+      }
+    }
+
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  },
+};

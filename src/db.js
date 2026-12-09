@@ -1,70 +1,17 @@
-import { DatabaseSync } from 'node:sqlite';
-
-export function createDb(dbPath) {
-  const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA foreign_keys = ON');
-  if (dbPath !== ':memory:') {
-    db.exec('PRAGMA journal_mode = WAL');
-  }
-
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS teams (
-      id INTEGER PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      player1 TEXT NOT NULL,
-      player2 TEXT NOT NULL,
-      discord TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS results (
-      game INTEGER NOT NULL,
-      team_id INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-      placement INTEGER NOT NULL,
-      kills INTEGER NOT NULL,
-      PRIMARY KEY (game, team_id)
-    );
-  `);
-
-  const insertTeamStmt = db.prepare(`
-    INSERT INTO teams (name, player1, player2, discord, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  const selectTeamsStmt = db.prepare(`
-    SELECT id, name, player1, player2, discord, created_at AS createdAt
-    FROM teams
-    ORDER BY id ASC
-  `);
-  const deleteTeamStmt = db.prepare('DELETE FROM teams WHERE id = ?');
-  const deleteGameResultsStmt = db.prepare('DELETE FROM results WHERE game = ?');
-  const insertResultStmt = db.prepare(`
-    INSERT INTO results (game, team_id, placement, kills)
-    VALUES (?, ?, ?, ?)
-  `);
-  const selectResultsStmt = db.prepare(`
-    SELECT game, team_id AS teamId, placement, kills
-    FROM results
-    ORDER BY game ASC, placement ASC, team_id ASC
-  `);
-
-  function inTransaction(fn) {
-    db.exec('BEGIN');
-    try {
-      const value = fn();
-      db.exec('COMMIT');
-      return value;
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-  }
-
+export function createDb(d1) {
   return {
-    addTeam({ name, player1, player2, discord }) {
+    async addTeam({ name, player1, player2, discord }) {
       const createdAt = new Date().toISOString();
-      const info = insertTeamStmt.run(name, player1, player2, discord, createdAt);
+      const info = await d1
+        .prepare(
+          `INSERT INTO teams (name, player1, player2, discord, created_at)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .bind(name, player1, player2, discord, createdAt)
+        .run();
+
       return {
-        id: Number(info.lastInsertRowid),
+        id: Number(info.meta.last_row_id),
         name,
         player1,
         player2,
@@ -73,8 +20,16 @@ export function createDb(dbPath) {
       };
     },
 
-    listTeams() {
-      return selectTeamsStmt.all().map((row) => ({
+    async listTeams() {
+      const { results } = await d1
+        .prepare(
+          `SELECT id, name, player1, player2, discord, created_at AS createdAt
+           FROM teams
+           ORDER BY id ASC`
+        )
+        .all();
+
+      return results.map((row) => ({
         id: row.id,
         name: row.name,
         player1: row.player1,
@@ -84,31 +39,44 @@ export function createDb(dbPath) {
       }));
     },
 
-    deleteTeam(id) {
-      const info = deleteTeamStmt.run(id);
-      return info.changes > 0;
+    async deleteTeam(id) {
+      const info = await d1
+        .prepare('DELETE FROM teams WHERE id = ?')
+        .bind(id)
+        .run();
+      return (info.meta?.changes ?? 0) > 0;
     },
 
-    replaceGameResults(game, rows) {
-      inTransaction(() => {
-        deleteGameResultsStmt.run(game);
-        for (const row of rows) {
-          insertResultStmt.run(game, row.teamId, row.placement, row.kills);
-        }
-      });
+    async replaceGameResults(game, rows) {
+      const statements = [
+        d1.prepare('DELETE FROM results WHERE game = ?').bind(game),
+        ...rows.map((row) =>
+          d1
+            .prepare(
+              `INSERT INTO results (game, team_id, placement, kills)
+               VALUES (?, ?, ?, ?)`
+            )
+            .bind(game, row.teamId, row.placement, row.kills)
+        ),
+      ];
+      await d1.batch(statements);
     },
 
-    listResults() {
-      return selectResultsStmt.all().map((row) => ({
+    async listResults() {
+      const { results } = await d1
+        .prepare(
+          `SELECT game, team_id AS teamId, placement, kills
+           FROM results
+           ORDER BY game ASC, placement ASC, team_id ASC`
+        )
+        .all();
+
+      return results.map((row) => ({
         game: row.game,
         teamId: row.teamId,
         placement: row.placement,
         kills: row.kills,
       }));
-    },
-
-    close() {
-      db.close();
     },
   };
 }
