@@ -2,7 +2,7 @@ export const RULES = Object.freeze({
   mode: 'Duos — Reload (Middle East)',
   maxTeams: 20,
   games: 6,
-  pointsPerKill: 1,
+  pointsPerKill: 2,
   // Inclusive placement bands; placements past the last band score 0.
   placementPoints: Object.freeze([
     Object.freeze({ from: 1, to: 1, points: 25 }),

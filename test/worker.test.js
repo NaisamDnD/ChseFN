@@ -140,9 +140,9 @@ test('worker handles registration, leaderboard with public teams, admin import, 
     // Leaderboard reflects saved scores
     const lbAfter = await (await worker.fetch(apiRequest('/api/leaderboard'), env)).json();
     assert.equal(lbAfter.leaderboard[0].teamId, t1.id);
-    assert.equal(lbAfter.leaderboard[0].points, 34); // 25 + 9
+    assert.equal(lbAfter.leaderboard[0].points, 43); // 25 + 9 kills x 2
     assert.equal(lbAfter.leaderboard[1].teamId, t2.id);
-    assert.equal(lbAfter.leaderboard[1].points, 27); // 20 + 7
+    assert.equal(lbAfter.leaderboard[1].points, 34); // 20 + 7 kills x 2
 
     // Delete team
     const delRes = await worker.fetch(
