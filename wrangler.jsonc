@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "chsefn",
-      "database_id": "REPLACE_ON_DEPLOY",
+      "database_id": "4c30edcf-3419-412f-8be3-bc9613202c9b",
       "migrations_dir": "migrations"
     }
   ]
