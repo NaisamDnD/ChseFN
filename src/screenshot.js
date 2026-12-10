@@ -2,13 +2,13 @@ import puppeteer from '@cloudflare/puppeteer';
 
 // Tall enough that #standings fits without scrolling; scrolling shifts the element clip under the sticky nav.
 const STANDINGS_VIEWPORT = { width: 1280, height: 3000, deviceScaleFactor: 1 };
-const WINNER_CARD_VIEWPORT = { width: 1200, height: 675, deviceScaleFactor: 1 };
+const CARD_VIEWPORT = { width: 1200, height: 675, deviceScaleFactor: 1 };
 const TIMEOUT_MS = 20000;
 
 export async function captureGameScreenshots(
   browserBinding,
   siteUrl,
-  { winnerCardHtml = null } = {}
+  { cards = [] } = {}
 ) {
   if (!browserBinding) {
     throw new Error('Browser Rendering binding (BROWSER) is not configured');
@@ -17,7 +17,7 @@ export async function captureGameScreenshots(
     throw new Error('PUBLIC_SITE_URL is not configured');
   }
 
-  // Launch once per save so final-game standings + winner card avoid Cloudflare's rapid-launch rate limit.
+  // Launch once per save so final-game standings + award cards avoid Cloudflare's rapid-launch rate limit.
   const browser = await puppeteer.launch(browserBinding);
   try {
     const page = await browser.newPage();
@@ -43,29 +43,33 @@ export async function captureGameScreenshots(
     const standings =
       standingsBuf instanceof Uint8Array ? standingsBuf : new Uint8Array(standingsBuf);
 
-    let winnerCard = null;
-    if (winnerCardHtml) {
+    const cardPngs = [];
+    for (const cardHtml of cards) {
       const cardPage = await browser.newPage();
-      await cardPage.setViewport(WINNER_CARD_VIEWPORT);
-      await cardPage.setContent(winnerCardHtml, { waitUntil: 'load', timeout: TIMEOUT_MS });
-      await cardPage.evaluate(async () => {
-        await Promise.all(
-          Array.from(document.images).map((img) =>
-            img.complete
-              ? Promise.resolve()
-              : new Promise((resolve) => {
-                  img.addEventListener('load', resolve, { once: true });
-                  img.addEventListener('error', resolve, { once: true });
-                })
-          )
-        );
-        await document.fonts.ready;
-      });
-      const cardBuf = await cardPage.screenshot({ type: 'png' });
-      winnerCard = cardBuf instanceof Uint8Array ? cardBuf : new Uint8Array(cardBuf);
+      try {
+        await cardPage.setViewport(CARD_VIEWPORT);
+        await cardPage.setContent(cardHtml, { waitUntil: 'load', timeout: TIMEOUT_MS });
+        await cardPage.evaluate(async () => {
+          await Promise.all(
+            Array.from(document.images).map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((resolve) => {
+                    img.addEventListener('load', resolve, { once: true });
+                    img.addEventListener('error', resolve, { once: true });
+                  })
+            )
+          );
+          await document.fonts.ready;
+        });
+        const cardBuf = await cardPage.screenshot({ type: 'png' });
+        cardPngs.push(cardBuf instanceof Uint8Array ? cardBuf : new Uint8Array(cardBuf));
+      } finally {
+        await cardPage.close();
+      }
     }
 
-    return { standings, winnerCard };
+    return { standings, cards: cardPngs };
   } finally {
     await browser.close();
   }

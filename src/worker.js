@@ -1,3 +1,4 @@
+import { awardCardHtml } from './award-card.js';
 import { createDb } from './db.js';
 import { createDiscord } from './discord.js';
 import { createEpic } from './epic.js';
@@ -5,7 +6,6 @@ import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
-import { winnerCardHtml } from './winner-card.js';
 import {
   validateDiscordMembers,
   validateEpicName,
@@ -203,26 +203,48 @@ function formatAnnouncementMessage({ roleId, rows, championTeam, siteUrl }) {
   return lines.join('\n');
 }
 
+function formatMvpMessage({ roleId, mvp }) {
+  return `<@&${roleId}> ⭐ **Kaani Cup MVP: ${mvp.name}** — <@${mvp.discordId}> from **${mvp.teamName}**. What a performance all tournament long. GG!`;
+}
+
 function errorMessage(err) {
   return err instanceof Error && err.message ? err.message : 'Unknown error';
 }
 
 async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
   // Game results are already saved in D1; report screenshot/Discord failures without failing the save.
-  const cardHtml =
-    finalContext?.championRow && finalContext?.championTeam
-      ? winnerCardHtml({
-          teamName: finalContext.championRow.name,
-          players: finalContext.championRow.players,
-          skins: finalContext.winnerOutfits,
-          siteUrl: env.PUBLIC_SITE_URL,
-        })
-      : null;
+  const cardEntries = [];
+  if (finalContext?.championRow && finalContext?.championTeam) {
+    cardEntries.push({
+      kind: 'announcement',
+      html: awardCardHtml({
+        title: 'WINNER',
+        kicker: 'Tournament Champions',
+        name: finalContext.championRow.name,
+        subtitle: finalContext.championRow.players,
+        skins: finalContext.winnerOutfits,
+        siteUrl: env.PUBLIC_SITE_URL,
+      }),
+    });
+  }
+  if (finalContext?.mvp) {
+    cardEntries.push({
+      kind: 'mvp',
+      html: awardCardHtml({
+        title: 'MVP',
+        kicker: 'Most Valuable Player',
+        name: finalContext.mvp.name,
+        subtitle: finalContext.mvp.teamName,
+        skins: [finalContext.mvp.outfit],
+        siteUrl: env.PUBLIC_SITE_URL,
+      }),
+    });
+  }
 
   let shots;
   try {
     shots = await captureScreenshots(env.BROWSER, env.PUBLIC_SITE_URL, {
-      winnerCardHtml: cardHtml,
+      cards: cardEntries.map((entry) => entry.html),
     });
   } catch (err) {
     const message = errorMessage(err);
@@ -235,8 +257,14 @@ async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
     return {
       standings: { posted: false, error: message },
       announcement: finalContext ? { posted: false, error: message } : null,
+      mvp: finalContext ? { posted: false, error: message } : null,
     };
   }
+
+  const cardImages = new Map();
+  cardEntries.forEach((entry, i) => {
+    cardImages.set(entry.kind, shots.cards?.[i] ?? null);
+  });
 
   const discord = createDiscordClient(env);
 
@@ -263,8 +291,10 @@ async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
   }
 
   let announcement = null;
+  let mvp = null;
   if (finalContext) {
-    if (!finalContext.championRow || !finalContext.championTeam || !shots.winnerCard) {
+    const winnerCardImage = cardImages.get('announcement');
+    if (!finalContext.championRow || !finalContext.championTeam || !winnerCardImage) {
       announcement = { posted: false, error: 'No champion available to announce' };
     } else {
       try {
@@ -276,7 +306,7 @@ async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
             siteUrl: env.PUBLIC_SITE_URL,
           }),
           filename: 'kaani-cup-winner.png',
-          image: shots.winnerCard,
+          image: winnerCardImage,
         });
         announcement = { posted: true };
       } catch (err) {
@@ -289,9 +319,34 @@ async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
         announcement = { posted: false, error: errorMessage(err) };
       }
     }
+
+    const mvpCardImage = cardImages.get('mvp');
+    if (!finalContext.mvp || !mvpCardImage) {
+      mvp = { posted: false, error: 'No MVP available to announce' };
+    } else {
+      try {
+        await discord.postImage(env.DISCORD_ANNOUNCEMENTS_CHANNEL_ID, {
+          content: formatMvpMessage({
+            roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
+            mvp: finalContext.mvp,
+          }),
+          filename: 'kaani-cup-mvp.png',
+          image: mvpCardImage,
+        });
+        mvp = { posted: true };
+      } catch (err) {
+        console.error('[worker] Failed to post MVP announcement:', {
+          game,
+          status: err?.status,
+          message: err?.message,
+          body: err?.body,
+        });
+        mvp = { posted: false, error: errorMessage(err) };
+      }
+    }
   }
 
-  return { standings, announcement };
+  return { standings, announcement, mvp };
 }
 
 function epicFailureResponse(
@@ -656,22 +711,25 @@ async function handleApiRequest(request, env, url, captureScreenshots) {
 
     const isFinalGame = game === RULES.games;
     let winnerOutfits = null;
+    let mvpOutfit = null;
     if (isFinalGame) {
+      const skinNames = [...check.winnerSkins, check.mvp.skin];
       const epic = createEpicClient(env);
+      let outfits;
       try {
-        winnerOutfits = await Promise.all(
-          check.winnerSkins.map((skin) => epic.findOutfit(skin))
-        );
+        outfits = await Promise.all(skinNames.map((skin) => epic.findOutfit(skin)));
       } catch (err) {
         return epicFailureResponse(
           err,
           'Could not look up Fortnite skins right now. Try again in a minute.'
         );
       }
-      const missing = check.winnerSkins.find((_, i) => !winnerOutfits[i]);
+      const missing = skinNames.find((_, i) => !outfits[i]);
       if (missing) {
         return jsonResponse(400, { error: `Skin "${missing}" not found` });
       }
+      winnerOutfits = outfits.slice(0, 2);
+      mvpOutfit = outfits[2];
     }
 
     await db.replaceGameResults(game, check.results);
@@ -683,10 +741,19 @@ async function handleApiRequest(request, env, url, captureScreenshots) {
       const championTeam = championRow
         ? teams.find((t) => t.id === championRow.teamId) ?? null
         : null;
-      finalContext = { rows, championRow, championTeam, winnerOutfits };
+      const mvpTeam = teams.find((t) => t.id === check.mvp.teamId) ?? null;
+      const mvp = mvpTeam
+        ? {
+            name: check.mvp.player === 1 ? mvpTeam.player1 : mvpTeam.player2,
+            discordId: check.mvp.player === 1 ? mvpTeam.discord1Id : mvpTeam.discord2Id,
+            teamName: mvpTeam.name,
+            outfit: mvpOutfit,
+          }
+        : null;
+      finalContext = { rows, championRow, championTeam, winnerOutfits, mvp };
     }
 
-    const { standings, announcement } = await postGameMedia(env, {
+    const { standings, announcement, mvp } = await postGameMedia(env, {
       game,
       finalContext,
       captureScreenshots,
@@ -701,6 +768,12 @@ async function handleApiRequest(request, env, url, captureScreenshots) {
         ? {
             announcementPosted: announcement.posted,
             ...(announcement.error ? { announcementError: announcement.error } : {}),
+          }
+        : {}),
+      ...(mvp
+        ? {
+            mvpPosted: mvp.posted,
+            ...(mvp.error ? { mvpError: mvp.error } : {}),
           }
         : {}),
     });

@@ -323,7 +323,7 @@
             </div>
 
             <div class="winner-skins-box" id="winner-skins-box" hidden>
-              <p class="winner-skins-title">Final Game — Champion Outfits</p>
+              <p class="winner-skins-title">Final Game — Champion Outfits &amp; MVP</p>
               <p class="winner-skins-hint">Outfit names as in the Item Shop, e.g. Peely</p>
               <div class="form-row">
                 <div class="field">
@@ -344,6 +344,24 @@
                     maxlength="64"
                     autocomplete="off"
                     placeholder="e.g. Jonesy The First"
+                  >
+                </div>
+              </div>
+              <div class="form-row mvp-row">
+                <div class="field">
+                  <label for="mvp-player">MVP</label>
+                  <select id="mvp-player">
+                    <option value="">Select MVP player…</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="mvp-skin">MVP skin</label>
+                  <input
+                    id="mvp-skin"
+                    type="text"
+                    maxlength="64"
+                    autocomplete="off"
+                    placeholder="e.g. Fishstick"
                   >
                 </div>
               </div>
@@ -446,6 +464,8 @@
     const winnerSkinsBox = document.getElementById('winner-skins-box');
     const winnerSkin1Input = document.getElementById('winner-skin-1');
     const winnerSkin2Input = document.getElementById('winner-skin-2');
+    const mvpPlayerSelect = document.getElementById('mvp-player');
+    const mvpSkinInput = document.getElementById('mvp-skin');
     const saveGameBtn = document.getElementById('save-game-btn');
     const addRowBtn = document.getElementById('add-row-btn');
     const gameStatus = document.getElementById('game-status');
@@ -590,6 +610,8 @@
       winnerSkinsBox.hidden = !isFinal;
       winnerSkin1Input.required = isFinal;
       winnerSkin2Input.required = isFinal;
+      mvpPlayerSelect.required = isFinal;
+      mvpSkinInput.required = isFinal;
       renderGameStrip();
     }
 
@@ -845,6 +867,29 @@
       });
     }
 
+    function renderMvpPlayerOptions() {
+      const prev = mvpPlayerSelect.value;
+      mvpPlayerSelect.replaceChildren();
+      const placeholder = el('option', '', 'Select MVP player…');
+      placeholder.value = '';
+      mvpPlayerSelect.appendChild(placeholder);
+
+      for (const team of registeredTeams) {
+        for (const [slot, epicName] of [
+          [1, team.player1],
+          [2, team.player2],
+        ]) {
+          const opt = el('option', '', `${epicName} (${team.name})`);
+          opt.value = `${team.id}:${slot}`;
+          mvpPlayerSelect.appendChild(opt);
+        }
+      }
+
+      if (prev && Array.from(mvpPlayerSelect.options).some((opt) => opt.value === prev)) {
+        mvpPlayerSelect.value = prev;
+      }
+    }
+
     function applyAdminData(data) {
       registeredTeams = data.teams;
       savedResults = data.results;
@@ -853,6 +898,7 @@
       renderKpis();
       renderGameSelector();
       renderLobbyGameSelector();
+      renderMvpPlayerOptions();
       renderTeamsTable();
     }
 
@@ -888,6 +934,8 @@
       lobbyCodeInput.value = '';
       winnerSkin1Input.value = '';
       winnerSkin2Input.value = '';
+      mvpPlayerSelect.value = '';
+      mvpSkinInput.value = '';
       setAuthenticated(false);
       setStatus(lobbyStatus, '');
       setStatus(gameStatus, '');
@@ -1108,7 +1156,26 @@
           winnerSkin2Input.focus();
           return;
         }
+        const mvpParts = mvpPlayerSelect.value.split(':');
+        const mvpTeamId = Number(mvpParts[0]);
+        const mvpPlayer = Number(mvpParts[1]);
+        if (
+          mvpParts.length !== 2 ||
+          !Number.isInteger(mvpTeamId) ||
+          (mvpPlayer !== 1 && mvpPlayer !== 2)
+        ) {
+          setStatus(gameStatus, 'Select an MVP player.', 'err');
+          mvpPlayerSelect.focus();
+          return;
+        }
+        const mvpSkin = mvpSkinInput.value.trim();
+        if (!mvpSkin || mvpSkin.length > 64) {
+          setStatus(gameStatus, 'Enter MVP skin (1–64 characters).', 'err');
+          mvpSkinInput.focus();
+          return;
+        }
         payload.winnerSkins = [skin1, skin2];
+        payload.mvp = { teamId: mvpTeamId, player: mvpPlayer, skin: mvpSkin };
       }
 
       saveGameBtn.disabled = true;
@@ -1119,7 +1186,7 @@
       setStatus(
         gameStatus,
         isFinal
-          ? `Checking winner skins, saving Game ${game}, and posting to Discord…`
+          ? `Checking outfits, saving Game ${game}, and posting to Discord…`
           : `Saving Game ${game} and posting standings to #leaderboard…`
       );
       try {
@@ -1129,24 +1196,24 @@
           body: JSON.stringify(payload),
         });
         if (typeof data.announcementPosted === 'boolean') {
-          if (data.standingsPosted && data.announcementPosted) {
+          if (data.standingsPosted && data.announcementPosted && data.mvpPosted) {
             setStatus(
               gameStatus,
-              `Saved ${data.saved} team result(s) for Game ${data.game}. Standings posted to #leaderboard and champion announced in #announcements.`,
+              `Saved ${data.saved} team result(s) for Game ${data.game}. Standings posted to #leaderboard, champion and MVP announced in #announcements.`,
               'ok'
             );
           } else {
-            const parts = [];
-            parts.push(
+            const parts = [
               data.standingsPosted
                 ? '#leaderboard posted'
-                : `#leaderboard failed (${data.standingsError || 'unknown error'})`
-            );
-            parts.push(
+                : `#leaderboard failed (${data.standingsError || 'unknown error'})`,
               data.announcementPosted
-                ? '#announcements posted'
-                : `#announcements failed (${data.announcementError || 'unknown error'})`
-            );
+                ? 'champion posted'
+                : `champion failed (${data.announcementError || 'unknown error'})`,
+              data.mvpPosted
+                ? 'MVP posted'
+                : `MVP failed (${data.mvpError || 'unknown error'})`,
+            ];
             setStatus(
               gameStatus,
               `Saved ${data.saved} team result(s) for Game ${data.game} — ${parts.join('; ')}.`,

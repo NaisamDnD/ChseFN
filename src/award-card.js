@@ -7,25 +7,33 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
+export function awardCardHtml({ title, kicker, name, subtitle, skins, siteUrl }) {
   const base = String(siteUrl ?? '').replace(/\/+$/, '');
   const logoUrl = escapeHtml(`${base}/img/brand/kaani-cup-logo.png`);
   const fontWoff2 = escapeHtml(`${base}/fonts/BurbankBigCondensed-Black.woff2`);
   const fontOtf = escapeHtml(`${base}/fonts/BurbankBigCondensed-Black.otf`);
 
-  const safeTeam = escapeHtml(teamName);
-  const safePlayer1 = escapeHtml(players?.[0] ?? '');
-  const safePlayer2 = escapeHtml(players?.[1] ?? '');
+  const safeTitle = escapeHtml(title);
+  const safeKicker = escapeHtml(kicker);
+  const safeName = escapeHtml(name);
 
-  const skin1 = skins?.[0] ?? {};
-  const skin2 = skins?.[1] ?? {};
-  const skin1Url = escapeHtml(skin1.image ?? '');
-  const skin2Url = escapeHtml(skin2.image ?? '');
-  const skin1Name = escapeHtml(skin1.name ?? '');
-  const skin2Name = escapeHtml(skin2.name ?? '');
+  const subtitleItems = (Array.isArray(subtitle) ? subtitle : [subtitle]).filter(
+    (item) => item !== undefined && item !== null && String(item).length > 0
+  );
+  const subtitleHtml = subtitleItems
+    .map((item) => `<span class="subtitle-item" dir="auto">${escapeHtml(item)}</span>`)
+    .join('\n            <span class="subtitle-sep">&amp;</span>\n            ');
 
-  const teamLen = String(teamName ?? '').length;
-  const teamFontSize = teamLen > 24 ? 46 : teamLen > 16 ? 56 : 66;
+  const skinsHtml = (skins ?? [])
+    .map(
+      (skin) => `        <div class="skin-slot">
+          <img class="skin-img" src="${escapeHtml(skin?.image ?? '')}" alt="${escapeHtml(skin?.name ?? '')}">
+        </div>`
+    )
+    .join('\n');
+
+  const nameLen = String(name ?? '').length;
+  const nameFontSize = nameLen > 24 ? 46 : nameLen > 16 ? 56 : 66;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -73,7 +81,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
       linear-gradient(180deg, #07080c 0%, #05060a 100%);
   }
 
-  /* Diagonal FNCS broadcast light beams */
   .beams {
     position: absolute;
     inset: 0;
@@ -103,7 +110,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     pointer-events: none;
   }
 
-  /* Tactical broadcast frame */
   .frame {
     position: absolute;
     inset: 16px;
@@ -147,7 +153,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
   .corner-bl { bottom: 15px; left: 15px; border-width: 0 0 3px 3px; }
   .corner-br { bottom: 15px; right: 15px; border-width: 0 3px 3px 0; }
 
-  /* Corner Kaani Cup logo */
   .brand-corner {
     position: absolute;
     top: 34px;
@@ -192,7 +197,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     color: #ffd21f;
   }
 
-  /* Top WINNER header */
   .header {
     position: absolute;
     top: 32px;
@@ -230,7 +234,7 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     background: linear-gradient(90deg, rgba(255, 210, 31, 0.85), transparent);
   }
 
-  .winner-title {
+  .award-title {
     font-family: 'Burbank Big Condensed', 'Luckiest Guy', Impact, 'Arial Narrow', sans-serif;
     font-weight: 900;
     font-style: italic;
@@ -249,7 +253,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     padding: 0 20px;
   }
 
-  /* Center duo skin showcase */
   .stage {
     position: absolute;
     top: 130px;
@@ -291,6 +294,14 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     pointer-events: none;
   }
 
+  .skin-lineup {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
   .skin-slot {
     position: relative;
     width: 356px;
@@ -299,6 +310,12 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     display: flex;
     align-items: flex-end;
     justify-content: center;
+  }
+
+  .skin-slot:only-child {
+    width: 380px;
+    height: 368px;
+    margin: 0 0 12px;
   }
 
   .skin-img {
@@ -315,7 +332,6 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     mask-image: linear-gradient(to bottom, #000000 0%, #000000 84%, transparent 100%);
   }
 
-  /* Lower-third champion nameplate */
   .nameplate-wrap {
     position: absolute;
     left: 0;
@@ -347,11 +363,11 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     transform: skewX(9deg);
   }
 
-  .team-name {
+  .award-name {
     font-family: 'Burbank Big Condensed', 'Luckiest Guy', Impact, 'Arial Narrow', sans-serif;
     font-weight: 900;
     font-style: italic;
-    font-size: ${teamFontSize}px;
+    font-size: ${nameFontSize}px;
     line-height: 1.02;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -364,7 +380,7 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     text-overflow: ellipsis;
   }
 
-  .players-row {
+  .subtitle-row {
     margin-top: 7px;
     display: flex;
     align-items: center;
@@ -378,12 +394,12 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     color: #d5ddf0;
   }
 
-  .player-name {
+  .subtitle-item {
     color: #f4f7ff;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
   }
 
-  .player-sep {
+  .subtitle-sep {
     color: #ffd21f;
     font-weight: 800;
     font-size: 20px;
@@ -408,29 +424,24 @@ export function winnerCardHtml({ teamName, players, skins, siteUrl }) {
     </div>
 
     <header class="header">
-      <div class="kicker">Tournament Champions</div>
-      <h1 class="winner-title">WINNER</h1>
+      <div class="kicker">${safeKicker}</div>
+      <h1 class="award-title">${safeTitle}</h1>
     </header>
 
-    <section class="stage" aria-label="Champion outfits">
+    <section class="stage" aria-label="${safeTitle} outfits">
       <div class="stage-aura"></div>
       <div class="stage-diamond"></div>
-      <div class="skin-slot">
-        <img class="skin-img" src="${skin1Url}" alt="${skin1Name}">
-      </div>
-      <div class="skin-slot">
-        <img class="skin-img" src="${skin2Url}" alt="${skin2Name}">
+      <div class="skin-lineup">
+${skinsHtml}
       </div>
     </section>
 
     <div class="nameplate-wrap">
       <div class="nameplate">
         <div class="nameplate-inner">
-          <div class="team-name" dir="auto">${safeTeam}</div>
-          <div class="players-row">
-            <span class="player-name" dir="auto">${safePlayer1}</span>
-            <span class="player-sep">&amp;</span>
-            <span class="player-name" dir="auto">${safePlayer2}</span>
+          <div class="award-name" dir="auto">${safeName}</div>
+          <div class="subtitle-row">
+            ${subtitleHtml}
           </div>
         </div>
       </div>

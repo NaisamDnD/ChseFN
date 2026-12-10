@@ -741,6 +741,10 @@
   color: var(--fn-ink-muted);
 }
 
+.winner-skins-box .mvp-row {
+  margin-top: 12px;
+}
+
 .status-msg.warn {
   color: var(--fn-warn);
 }

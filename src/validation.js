@@ -6,7 +6,7 @@ const LOBBY_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
 export const EPIC_NAME_MIN = 3;
 export const EPIC_NAME_MAX = 16;
-export const WINNER_SKIN_MAX = 64;
+export const SKIN_NAME_MAX = 64;
 
 function cleanField(value) {
   return typeof value === 'string' ? value.trim() : null;
@@ -253,15 +253,48 @@ export function validateGameResults(game, body, existingTeamIds) {
     const winnerSkins = [];
     for (let i = 0; i < 2; i += 1) {
       const cleaned = cleanField(body.winnerSkins[i]);
-      if (!cleaned || cleaned.length > WINNER_SKIN_MAX) {
+      if (!cleaned || cleaned.length > SKIN_NAME_MAX) {
         return {
           ok: false,
-          error: `Winner skin ${i + 1} must be between 1 and ${WINNER_SKIN_MAX} characters`,
+          error: `Winner skin ${i + 1} must be between 1 and ${SKIN_NAME_MAX} characters`,
         };
       }
       winnerSkins.push(cleaned);
     }
-    return { ok: true, results, winnerSkins };
+
+    if (!body.mvp || typeof body.mvp !== 'object' || Array.isArray(body.mvp)) {
+      return {
+        ok: false,
+        error: 'Final game requires mvp with teamId, player (1 or 2), and skin',
+      };
+    }
+    const { teamId: mvpTeamId, player: mvpPlayer } = body.mvp;
+    if (!Number.isInteger(mvpTeamId) || !existingTeamIds.has(mvpTeamId)) {
+      return {
+        ok: false,
+        error: `MVP: unknown teamId ${mvpTeamId}`,
+      };
+    }
+    if (mvpPlayer !== 1 && mvpPlayer !== 2) {
+      return {
+        ok: false,
+        error: 'MVP player must be 1 or 2',
+      };
+    }
+    const mvpSkin = cleanField(body.mvp.skin);
+    if (!mvpSkin || mvpSkin.length > SKIN_NAME_MAX) {
+      return {
+        ok: false,
+        error: `MVP skin must be between 1 and ${SKIN_NAME_MAX} characters`,
+      };
+    }
+
+    return {
+      ok: true,
+      results,
+      winnerSkins,
+      mvp: { teamId: mvpTeamId, player: mvpPlayer, skin: mvpSkin },
+    };
   }
 
   return { ok: true, results };

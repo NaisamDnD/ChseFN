@@ -310,27 +310,45 @@ test('validateGameResults checks game range, team uniqueness, placement uniquene
     false
   );
 
-  // Non-final game ignores winnerSkins
+  // Non-final game ignores winnerSkins and mvp
   assert.equal(
     validateGameResults(
       RULES.games - 1,
-      { results: [{ teamId: 1, placement: 1, kills: 2 }], winnerSkins: 'ignored' },
+      {
+        results: [{ teamId: 1, placement: 1, kills: 2 }],
+        winnerSkins: 'ignored',
+        mvp: 'ignored',
+      },
       ids
     ).ok,
     true
   );
 
-  // Final game requires two trimmed winnerSkins <= 64 chars
+  // Final game requires two trimmed winnerSkins <= 64 chars and valid mvp
   const validFinal = validateGameResults(
     RULES.games,
     {
       results: [{ teamId: 1, placement: 1, kills: 2 }],
       winnerSkins: ['  Peely  ', '  Jonesy The First '],
+      mvp: { teamId: 2, player: 2, skin: '  Fishstick  ' },
     },
     ids
   );
   assert.equal(validFinal.ok, true);
   assert.deepEqual(validFinal.winnerSkins, ['Peely', 'Jonesy The First']);
+  assert.deepEqual(validFinal.mvp, { teamId: 2, player: 2, skin: 'Fishstick' });
+
+  const validFinalP1 = validateGameResults(
+    RULES.games,
+    {
+      results: [{ teamId: 1, placement: 1, kills: 2 }],
+      winnerSkins: ['Peely', 'Aura'],
+      mvp: { teamId: 1, player: 1, skin: 'Drift' },
+    },
+    ids
+  );
+  assert.equal(validFinalP1.ok, true);
+  assert.deepEqual(validFinalP1.mvp, { teamId: 1, player: 1, skin: 'Drift' });
 
   for (const badSkins of [
     undefined,
@@ -346,7 +364,39 @@ test('validateGameResults checks game range, team uniqueness, placement uniquene
   ]) {
     const res = validateGameResults(
       RULES.games,
-      { results: [{ teamId: 1, placement: 1, kills: 2 }], winnerSkins: badSkins },
+      {
+        results: [{ teamId: 1, placement: 1, kills: 2 }],
+        winnerSkins: badSkins,
+        mvp: { teamId: 1, player: 1, skin: 'Fishstick' },
+      },
+      ids
+    );
+    assert.equal(res.ok, false);
+  }
+
+  for (const badMvp of [
+    undefined,
+    null,
+    [],
+    'Fishstick',
+    {},
+    { teamId: 99, player: 1, skin: 'Fishstick' },
+    { teamId: '1', player: 1, skin: 'Fishstick' },
+    { teamId: 1, player: 0, skin: 'Fishstick' },
+    { teamId: 1, player: 3, skin: 'Fishstick' },
+    { teamId: 1, player: '1', skin: 'Fishstick' },
+    { teamId: 1, player: 1, skin: '' },
+    { teamId: 1, player: 1, skin: '   ' },
+    { teamId: 1, player: 1, skin: 'a'.repeat(65) },
+    { teamId: 1, player: 1, skin: 42 },
+  ]) {
+    const res = validateGameResults(
+      RULES.games,
+      {
+        results: [{ teamId: 1, placement: 1, kills: 2 }],
+        winnerSkins: ['Peely', 'Aura'],
+        mvp: badMvp,
+      },
       ids
     );
     assert.equal(res.ok, false);
