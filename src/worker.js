@@ -199,7 +199,7 @@ function formatAnnouncementMessage({ roleId, rows, championTeam, siteUrl }) {
     `<@&${roleId}> 🏆 **The Kaani Cup is over — thank you all for playing!**`,
     `Huge thanks to all ${teamsWithResults} duos who dropped in for ${RULES.games} games of Reload. You made it a great night.`,
     '',
-    `👑 **Champions: ${first.name}** — <@${championTeam.discord1Id}> & <@${championTeam.discord2Id}> · ${first.points} pts, ${first.wins} Victory Royale${first.wins === 1 ? '' : 's'}, ${first.kills} eliminations`,
+    `👑 **Champions: ${first.name}** — ${[championTeam.discord1Id, championTeam.discord2Id].filter(Boolean).map((id) => `<@${id}>`).join(' & ')} · ${first.points} pts, ${first.wins} Victory Royale${first.wins === 1 ? '' : 's'}, ${first.kills} eliminations`,
   ];
 
   if (rows[1]) {
@@ -220,7 +220,7 @@ function formatAnnouncementMessage({ roleId, rows, championTeam, siteUrl }) {
 }
 
 function formatMvpMessage({ roleId, mvp }) {
-  return `<@&${roleId}> ⭐ **Kaani Cup MVP: ${mvp.name}** — <@${mvp.discordId}> from **${mvp.teamName}**. What a performance all tournament long. GG!`;
+  return `<@&${roleId}> ⭐ **Kaani Cup MVP: ${mvp.name}**${mvp.discordId ? ` — <@${mvp.discordId}>` : ''} from **${mvp.teamName}**. What a performance all tournament long. GG!`;
 }
 
 function errorMessage(err) {
@@ -507,7 +507,7 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       epic.findAccount(check.value.player1),
       epic.findAccount(check.value.player2),
       discord.findMember(check.value.discord1),
-      discord.findMember(check.value.discord2),
+      check.value.discord2 ? discord.findMember(check.value.discord2) : null,
     ]);
 
     if (epic1Res.status === 'rejected') {
@@ -549,10 +549,10 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
 
     const missing = [];
     if (!member1) missing.push(check.value.discord1);
-    if (!member2) missing.push(check.value.discord2);
+    if (check.value.discord2 && !member2) missing.push(check.value.discord2);
     if (missing.length > 0) {
       return jsonResponse(400, {
-        error: `Both players must be in the Discord server. Not found: ${missing.join(', ')}.`,
+        error: `Every Discord username entered must be in the Discord server. Not found: ${missing.join(', ')}.`,
         code: 'DISCORD_NOT_FOUND',
       });
     }
@@ -562,13 +562,9 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       return jsonResponse(memberCheck.status, { error: memberCheck.error });
     }
 
-    const roleResults = await Promise.allSettled([
-      discord.addRole(member1.id),
-      discord.addRole(member2.id),
-    ]);
-    const addedIds = [];
-    if (roleResults[0].status === 'fulfilled') addedIds.push(member1.id);
-    if (roleResults[1].status === 'fulfilled') addedIds.push(member2.id);
+    const memberIds = [member1.id, member2?.id].filter(Boolean);
+    const roleResults = await Promise.allSettled(memberIds.map((id) => discord.addRole(id)));
+    const addedIds = memberIds.filter((_, i) => roleResults[i].status === 'fulfilled');
     const failedRole = roleResults.find((r) => r.status === 'rejected');
     if (failedRole) {
       if (addedIds.length > 0) {
@@ -585,14 +581,11 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
         player2: epic2.name,
         discord1: member1.username,
         discord1Id: member1.id,
-        discord2: member2.username,
-        discord2Id: member2.id,
+        discord2: member2?.username ?? null,
+        discord2Id: member2?.id ?? null,
       });
     } catch (err) {
-      await Promise.allSettled([
-        discord.removeRole(member1.id),
-        discord.removeRole(member2.id),
-      ]);
+      await Promise.allSettled(memberIds.map((id) => discord.removeRole(id)));
       throw err;
     }
 
@@ -657,10 +650,9 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
 
       const discord = createDiscordClient(env);
       try {
-        await Promise.all([
-          discord.removeRole(team.discord1Id),
-          discord.removeRole(team.discord2Id),
-        ]);
+        await Promise.all(
+          [team.discord1Id, team.discord2Id].filter(Boolean).map((id) => discord.removeRole(id))
+        );
       } catch (err) {
         return discordFailureResponse(err);
       }

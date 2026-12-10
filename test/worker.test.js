@@ -432,7 +432,7 @@ test('worker handles Discord-verified registration, role assignment, leaderboard
   }
 });
 
-test('registration rejects missing Discord member with 400, stores nothing, and adds no role', async () => {
+test('registration rejects a teammate missing from Discord, but accepts a blank teammate', async () => {
   const d1 = createFakeD1();
   const env = makeEnv(d1);
   const { stubFetch, addedRoles } = createDiscordFetchStub({
@@ -456,12 +456,22 @@ test('registration rejects missing Discord member with 400, stores nothing, and 
       );
       assert.equal(res.status, 400);
       const data = await res.json();
-      assert.match(data.error, /Both players must be in the Discord server/);
+      assert.match(data.error, /must be in the Discord server/);
       assert.match(data.error, /missing_user/);
       assert.equal(addedRoles.length, 0);
 
       const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
       assert.equal(teams.count, 0);
+
+      const soloRes = await worker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: { teamName: 'Ghost Duo', player1: 'EpicOne', player2: 'EpicTwo', discord1: 'present_user', discord2: '' },
+        }),
+        env
+      );
+      assert.equal(soloRes.status, 201);
+      assert.deepEqual([...addedRoles], ['101']);
     });
   } finally {
     d1.close();

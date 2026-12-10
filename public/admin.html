@@ -856,7 +856,7 @@
         discordTd.setAttribute('dir', 'auto');
         const d1 = el('span', '', team.discord1);
         d1.setAttribute('dir', 'auto');
-        const d2 = el('span', '', team.discord2);
+        const d2 = el('span', '', team.discord2 ?? '(not in Discord)');
         d2.setAttribute('dir', 'auto');
         discordTd.append(d1, ' & ', d2);
         tr.appendChild(discordTd);

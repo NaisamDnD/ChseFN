@@ -48,8 +48,8 @@ test('validateRegistration enforces Discord username format and distinct handles
     // invalid characters
     { discord1: 'bad-user', discord2: 'oasis_two' },
     { discord1: 'good_user', discord2: 'bad user' },
-    // missing discord2
-    { discord1: 'good_user' },
+    // missing discord1
+    { discord2: 'good_user' },
     // same username after normalization
     { discord1: '@SameUser', discord2: 'sameuser' },
   ];

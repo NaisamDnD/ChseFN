@@ -102,7 +102,8 @@ export function validateRegistration(body, existingTeams) {
         'Player 1 Discord username must be 2–32 characters using only letters, numbers, underscores, or periods (no #1234)',
     };
   }
-  if (!discord2 || !DISCORD_USERNAME_RE.test(discord2)) {
+  // Player 2's Discord is optional; only the player who signs up must be in the server.
+  if (discord2 && !DISCORD_USERNAME_RE.test(discord2)) {
     return {
       ok: false,
       status: 400,
@@ -152,12 +153,12 @@ export function validateRegistration(body, existingTeams) {
 
   return {
     ok: true,
-    value: { name: teamName, player1, player2, discord1, discord2 },
+    value: { name: teamName, player1, player2, discord1, discord2: discord2 || null },
   };
 }
 
 export function validateDiscordMembers(member1, member2, existingTeams) {
-  if (member1.id === member2.id) {
+  if (member1.id === member2?.id) {
     return {
       ok: false,
       status: 400,
@@ -178,7 +179,7 @@ export function validateDiscordMembers(member1, member2, existingTeams) {
       error: `Discord user "${member1.username}" is already registered on another team`,
     };
   }
-  if (usedDiscordIds.has(member2.id)) {
+  if (member2 && usedDiscordIds.has(member2.id)) {
     return {
       ok: false,
       status: 400,
