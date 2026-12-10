@@ -71,6 +71,14 @@ npm test
    npm run deploy
    ```
 
+## Public Address
+
+The site's public link is **https://kaanifn.pages.dev**. That Cloudflare Pages project (`pages-proxy/`) only forwards every request to the `chsefn` Worker through a service binding, so it needs no redeploy when the Worker changes. Redeploy it only if `pages-proxy/` itself changes:
+
+```bash
+cd pages-proxy && npx wrangler pages deploy --branch main
+```
+
 ## Tournament Flow
 
 1. **Register on the site:** Share `/register`. Both players must join the Discord server first. Duos enter their team name, each player's in-game Epic Games display name, and both players' Discord usernames (kept admin-only). Each Epic name is looked up against Epic Games (falling back across Epic, PlayStation, and Xbox) with an inline **"Is this you?"** confirmation before the form can be submitted. On submit, the worker re-verifies both Epic accounts and both Discord accounts in parallel, stores the canonical Epic display names, and automatically assigns the `Participant` role to both players. Registered teams update live (`X/20`). Deleting a team in `/admin` automatically removes the `Participant` role from both players.

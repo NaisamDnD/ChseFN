@@ -1,0 +1,6 @@
+{
+  "name": "kaanifn",
+  "pages_build_output_dir": "./static",
+  "compatibility_date": "2026-12-07",
+  "services": [{ "binding": "SITE", "service": "chsefn" }]
+}
