@@ -298,6 +298,25 @@ export function createDiscord({
       });
     },
 
+    async getMemberCount() {
+      assertGuild();
+      const guild = await request(
+        `/guilds/${encodeURIComponent(guildId)}?with_counts=true`,
+        { method: 'GET', action: 'get guild', parseJson: true }
+      );
+      return guild.approximate_member_count;
+    },
+
+    async renameChannel(channelId, name) {
+      assertChannelId(channelId);
+      await request(`/channels/${encodeURIComponent(channelId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+        action: 'rename channel',
+      });
+    },
+
     async listMessages(channelId, { limit = 100, before } = {}) {
       assertChannelId(channelId);
       const qs = new URLSearchParams({ limit: String(limit) });

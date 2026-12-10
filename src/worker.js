@@ -881,6 +881,12 @@ export function createWorker({ captureScreenshots = captureGameScreenshots } = {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
     },
+
+    async scheduled(event, env) {
+      const discord = createDiscordClient(env);
+      const count = await discord.getMemberCount();
+      await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `Members: ${count}`);
+    },
   };
 }
 

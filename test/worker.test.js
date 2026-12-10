@@ -1616,3 +1616,22 @@ test('PUT /api/admin/games/6 skips 2nd/3rd lines when only one team exists and p
     d1.close();
   }
 });
+
+test('scheduled run renames the member count channel to the current member count', async () => {
+  const calls = [];
+  const stubFetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, body: init.body });
+    if (String(url).includes('with_counts=true')) {
+      return Response.json({ id: GUILD_ID, approximate_member_count: 42 });
+    }
+    return Response.json({ id: 'count-channel' });
+  };
+
+  await withStubbedFetch(stubFetch, () =>
+    worker.scheduled({}, { ...makeEnv(createFakeD1()), DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel' })
+  );
+
+  const rename = calls.find((c) => c.method === 'PATCH');
+  assert.match(rename.url, /\/channels\/count-channel$/);
+  assert.deepEqual(JSON.parse(rename.body), { name: 'Members: 42' });
+});

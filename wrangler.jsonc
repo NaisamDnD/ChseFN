@@ -17,6 +17,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Discord allows 2 channel renames per 10 minutes, so the member count refreshes every 10.
+  "triggers": { "crons": ["*/10 * * * *"] },
   "browser": {
     "binding": "BROWSER"
   },
@@ -27,10 +29,11 @@
     "DISCORD_LEADERBOARD_CHANNEL_ID": "1580181998066995272",
     "DISCORD_ANNOUNCEMENTS_CHANNEL_ID": "1580181992064942200",
     "DISCORD_PUBLIC_KEY": "1b0a7aaa9a2d43ec6dfc7f801ff4ff488702e55064d57342c4fb479eb0a4330a",
-    "DISCORD_STAFF_ROLE_ID": "1580549014070370384",
+    "DISCORD_STAFF_ROLE_ID": "1580310674901565540",
     "DISCORD_TICKETS_CATEGORY_ID": "1580549035461320824",
     "DISCORD_TICKET_LOGS_CHANNEL_ID": "1580549078864105523",
     "DISCORD_SUPPORT_CHANNEL_ID": "1580549035071242261",
+    "DISCORD_MEMBER_COUNT_CHANNEL_ID": "1580551202851004559",
     "PUBLIC_SITE_URL": "https://kaanifn.pages.dev"
   }
 }
