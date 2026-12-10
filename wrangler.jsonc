@@ -7,7 +7,19 @@
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/",
+      "/index.html",
+      "/register",
+      "/register.html",
+      "/admin",
+      "/admin.html",
+      "/terms",
+      "/terms.html",
+      "/privacy",
+      "/privacy.html"
+    ]
   },
   "d1_databases": [
     {

@@ -3,9 +3,8 @@ export const RULES = Object.freeze({
   maxTeams: 20,
   games: 6,
   pointsPerKill: 2,
-  // Kills past this in one game still count for stats and tie-breakers, but score no points.
+  // Kills past this cap still count toward raw kill totals and tie-breakers.
   maxScoredKillsPerGame: 10,
-  // Inclusive placement bands; placements past the last band score 0.
   placementPoints: Object.freeze([
     Object.freeze({ from: 1, to: 1, points: 25 }),
     Object.freeze({ from: 2, to: 2, points: 20 }),
@@ -20,13 +19,36 @@ export const RULES = Object.freeze({
     Object.freeze({ from: 11, to: 15, points: 4 }),
     Object.freeze({ from: 16, to: 20, points: 2 }),
   ]),
-  // Ordered tie-breakers consumed by scoring.js.
   tieBreakers: Object.freeze([
     Object.freeze({ key: 'points', direction: 'desc' }),
     Object.freeze({ key: 'wins', direction: 'desc' }),
     Object.freeze({ key: 'kills', direction: 'desc' }),
     Object.freeze({ key: 'bestPlacement', direction: 'asc' }),
   ]),
+});
+
+export const LIMITS = Object.freeze({
+  teamNameMin: 2,
+  teamNameMax: 32,
+  epicNameMin: 3,
+  epicNameMax: 16,
+  discordMin: 2,
+  discordMax: 32,
+  // Allows an optional leading "@" before a max-length Discord username.
+  discordInputMax: 33,
+  placementMin: 1,
+  placementMax: 100,
+});
+
+export const EVENT = Object.freeze({
+  name: 'Kaani Cup',
+  dateText: 'Fri 18 Dec 2026',
+  dateLong: 'Friday 18 December 2026',
+  discordInviteUrl: 'https://discord.gg/A8E35Mv6HU',
+  region: 'Middle East',
+  regionShort: 'ME',
+  teamFormat: 'Duos',
+  gameMode: 'Reload',
 });
 
 export function killPointsFor(kills) {

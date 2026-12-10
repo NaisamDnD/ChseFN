@@ -1,9 +1,40 @@
-/* Shared tournament site config and UI helpers */
-const EVENT_DATE_TEXT = 'Fri 18 Dec 2026';
-const DISCORD_INVITE_URL = 'https://discord.gg/A8E35Mv6HU';
 const DEFAULT_POLL_MS = 5000;
 
-function createPoller({
+export function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = String(text);
+  return node;
+}
+
+export function svgUse(id, className = 'fn-icon') {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#${id}`);
+  svg.appendChild(use);
+  return svg;
+}
+
+export function appendDuoNames(container, names) {
+  container.setAttribute('dir', 'auto');
+  names.forEach((name, idx) => {
+    if (idx > 0) container.append(' & ');
+    const span = el('span', '', name);
+    span.setAttribute('dir', 'auto');
+    container.appendChild(span);
+  });
+  return container;
+}
+
+export function setStatus(node, text, kind = '') {
+  node.replaceChildren();
+  node.className = kind ? `status-msg ${kind}` : 'status-msg';
+  if (text) node.appendChild(el('span', '', text));
+}
+
+export function createPoller({
   url = '/api/leaderboard',
   fetcher,
   intervalMs = DEFAULT_POLL_MS,
@@ -101,106 +132,98 @@ function createPoller({
   };
 }
 
-window.CHSE_SITE = Object.freeze({
-  EVENT_DATE_TEXT,
-  DISCORD_INVITE_URL,
-  createPoller,
-});
-
-(() => {
-  // Populate shared event date text and Discord links
-  document.querySelectorAll('[data-event-date]').forEach((node) => {
-    node.textContent = EVENT_DATE_TEXT;
-  });
-  document.querySelectorAll('[data-discord-link]').forEach((link) => {
-    link.setAttribute('href', DISCORD_INVITE_URL);
-    if (!link.getAttribute('target')) {
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
-    }
-  });
-
-  // Mobile navigation drawer
+function initMobileMenu() {
   const menuBtn = document.getElementById('menu-toggle');
   const menuSheet = document.getElementById('mobile-menu');
   const menuClose = document.getElementById('menu-close');
-  if (menuBtn && menuSheet) {
-    const openMenu = () => {
-      menuSheet.hidden = false;
-      requestAnimationFrame(() => menuSheet.classList.add('is-open'));
-      menuBtn.setAttribute('aria-expanded', 'true');
-      document.body.style.overflow = 'hidden';
-      if (menuClose) menuClose.focus();
-    };
-    const closeMenu = () => {
-      menuSheet.classList.remove('is-open');
-      menuBtn.setAttribute('aria-expanded', 'false');
-      document.body.style.overflow = '';
-      setTimeout(() => {
-        if (!menuSheet.classList.contains('is-open')) menuSheet.hidden = true;
-      }, 220);
-      menuBtn.focus();
-    };
-    menuBtn.addEventListener('click', () => {
-      if (menuBtn.getAttribute('aria-expanded') === 'true') closeMenu();
-      else openMenu();
-    });
-    if (menuClose) menuClose.addEventListener('click', closeMenu);
-    menuSheet.querySelectorAll('a').forEach((a) => {
-      a.addEventListener('click', closeMenu);
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
-        closeMenu();
-      }
-    });
-  }
+  if (!menuBtn || !menuSheet) return;
 
-  // Highlight the nav tab for the section currently in view
+  const openMenu = () => {
+    menuSheet.hidden = false;
+    requestAnimationFrame(() => menuSheet.classList.add('is-open'));
+    menuBtn.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+    if (menuClose) menuClose.focus();
+  };
+
+  const closeMenu = () => {
+    menuSheet.classList.remove('is-open');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
+    // Match the 0.2s drawer fade-out transition before setting [hidden].
+    setTimeout(() => {
+      if (!menuSheet.classList.contains('is-open')) menuSheet.hidden = true;
+    }, 220);
+    menuBtn.focus();
+  };
+
+  menuBtn.addEventListener('click', () => {
+    if (menuBtn.getAttribute('aria-expanded') === 'true') closeMenu();
+    else openMenu();
+  });
+  if (menuClose) menuClose.addEventListener('click', closeMenu);
+  menuSheet.querySelectorAll('a').forEach((a) => {
+    a.addEventListener('click', closeMenu);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menuBtn.getAttribute('aria-expanded') === 'true') {
+      closeMenu();
+    }
+  });
+}
+
+function initScrollSpy() {
   const spyTabs = [...document.querySelectorAll('.nav-tab[href^="#"]')]
     .map((tab) => ({ tab, target: document.querySelector(tab.getAttribute('href')) }))
     .filter(({ target }) => target);
-  if (spyTabs.length) {
-    const updateActiveTab = () => {
-      const line = innerHeight * 0.3;
-      let active = spyTabs[0];
-      for (const entry of spyTabs) {
-        if (entry.target.getBoundingClientRect().top <= line) active = entry;
-      }
-      for (const { tab } of spyTabs) {
-        if (tab === active.tab) tab.setAttribute('aria-current', 'page');
-        else tab.removeAttribute('aria-current');
-      }
-    };
-    addEventListener('scroll', updateActiveTab, { passive: true });
-    updateActiveTab();
+  if (!spyTabs.length) return;
+
+  const updateActiveTab = () => {
+    const line = innerHeight * 0.3;
+    let active = spyTabs[0];
+    for (const entry of spyTabs) {
+      if (entry.target.getBoundingClientRect().top <= line) active = entry;
+    }
+    for (const { tab } of spyTabs) {
+      if (tab === active.tab) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
+  };
+
+  addEventListener('scroll', updateActiveTab, { passive: true });
+  updateActiveTab();
+}
+
+function initScrollReveals() {
+  const reveals = [...document.querySelectorAll('[data-reveal]')];
+  if (!reveals.length) return;
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || !('IntersectionObserver' in window)) {
+    reveals.forEach((node) => node.classList.add('is-in'));
+    return;
   }
 
-  // Subtle scroll reveals (honors prefers-reduced-motion)
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const reveals = [...document.querySelectorAll('[data-reveal]')];
-  if (reveals.length) {
-    if (reduced || !('IntersectionObserver' in window)) {
-      reveals.forEach((el) => el.classList.add('is-in'));
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            entry.target.classList.add('is-in');
-            io.unobserve(entry.target);
-          }
-        },
-        { rootMargin: '0px 0px -4% 0px', threshold: 0.04 }
-      );
-      for (const el of reveals) {
-        const rect = el.getBoundingClientRect();
-        if (rect.top < innerHeight * 0.96) {
-          el.classList.add('is-in');
-        } else {
-          io.observe(el);
-        }
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-in');
+        io.unobserve(entry.target);
       }
+    },
+    { rootMargin: '0px 0px -4% 0px', threshold: 0.04 }
+  );
+
+  for (const node of reveals) {
+    if (node.getBoundingClientRect().top < innerHeight * 0.96) {
+      node.classList.add('is-in');
+    } else {
+      io.observe(node);
     }
   }
-})();
+}
+
+initMobileMenu();
+initScrollSpy();
+initScrollReveals();

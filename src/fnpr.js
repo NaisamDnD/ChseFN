@@ -1,3 +1,4 @@
+import { publicTeam } from './db.js';
 import { normalizeName } from './names.js';
 
 const NAMED_ENTITIES = {
@@ -77,6 +78,7 @@ export function parseFnpr(html) {
     const cells = [...trInner.matchAll(/<td\b([^>]*)>([\s\S]*?)<\/td>/gi)];
     if (cells.length < 2) continue;
 
+    // FNPR writes "-" for placement when the recorder left the match before it finished.
     const placeText = cleanText(cells[0][2]);
     let placement;
     if (!placeText || placeText === '-') {
@@ -103,23 +105,12 @@ export function parseFnpr(html) {
       const text = cleanText(tdInner);
       if (!text) continue;
 
-      const bot = hasClass(tdAttrs, 'bot');
       const playerMatch = text.match(/^\((\d+)\)\s*(.+)$/);
-      if (bot) {
-        players.push({
-          name: playerMatch ? playerMatch[2].trim() : text,
-          kills: playerMatch ? Number(playerMatch[1]) : 0,
-          bot: true,
-        });
-      } else if (playerMatch) {
-        players.push({
-          name: playerMatch[2].trim(),
-          kills: Number(playerMatch[1]),
-          bot: false,
-        });
-      } else {
-        players.push({ name: text, kills: 0, bot: false });
-      }
+      players.push({
+        name: playerMatch ? playerMatch[2].trim() : text,
+        kills: playerMatch ? Number(playerMatch[1]) : 0,
+        bot: hasClass(tdAttrs, 'bot'),
+      });
     }
 
     teams.push({
@@ -191,7 +182,6 @@ export function matchTeams(parsed, registeredTeams) {
     }
   }
 
-  // Flag teams matched by multiple replay rows as ambiguous so the admin resolves them explicitly.
   for (const [teamId, matchedRows] of rowsByTeamId) {
     if (matchedRows.length > 1) {
       const teamName = teamById.get(teamId)?.name ?? String(teamId);
@@ -207,12 +197,7 @@ export function matchTeams(parsed, registeredTeams) {
   );
   const missingTeams = registeredTeams
     .filter((t) => !matchedIds.has(t.id))
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
-      player1: t.player1,
-      player2: t.player2,
-    }));
+    .map(publicTeam);
 
   return { rows, missingTeams };
 }

@@ -1,15 +1,17 @@
-import { createDb } from './db.js';
+import { createDb, publicTeam } from './db.js';
 import { createDiscord } from './discord.js';
 import { createEpic } from './epic.js';
+import { RULES } from './event.js';
 import { matchTeams, parseFnpr } from './fnpr.js';
-import { RULES } from './rules.js';
+import { renderHtmlResponse } from './pages.js';
 import { leaderboard } from './scoring.js';
+import { UpstreamError } from './upstream.js';
 import {
-  validateDiscordMembers,
   validateEpicName,
-  validateEpicPlayers,
   validateGameResults,
-  validateRegistration,
+  validateRegistrationInput,
+  validateTeamSlot,
+  validateVerifiedPlayers,
 } from './validation.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -114,363 +116,323 @@ async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   }
 }
 
-function publicTeam(team) {
-  return {
-    id: team.id,
-    name: team.name,
-    player1: team.player1,
-    player2: team.player2,
-  };
-}
-
 function createDiscordClient(env) {
   return createDiscord({
     token: env.DISCORD_BOT_TOKEN,
     guildId: env.DISCORD_GUILD_ID,
     roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
-    fetch: globalThis.fetch,
   });
 }
 
 function createEpicClient(env) {
-  return createEpic({
-    apiKey: env.FORTNITE_API_KEY,
-    fetch: globalThis.fetch,
-  });
+  return createEpic({ apiKey: env.FORTNITE_API_KEY });
 }
 
-function discordFailureResponse(err) {
-  console.error('[worker] Discord API error:', {
+function upstreamFailureResponse(err) {
+  const service = err instanceof UpstreamError ? err.service : 'upstream service';
+  console.error(`[worker] ${service} error:`, {
     status: err?.status,
     message: err?.message,
     body: err?.body,
   });
   return jsonResponse(503, {
-    error: 'Could not check Discord right now. Try again in a minute.',
+    error: `Could not check ${service} right now. Try again in a minute.`,
   });
 }
 
-function epicFailureResponse(err) {
-  console.error('[worker] Epic API error:', {
-    status: err?.status,
-    message: err?.message,
-    body: err?.body,
-  });
-  return jsonResponse(503, {
-    error: 'Could not check Epic accounts right now. Try again in a minute.',
+async function handleGetTeams({ db }) {
+  const teams = (await db.listTeams()).map(publicTeam);
+  return jsonResponse(200, {
+    teams,
+    count: teams.length,
+    maxTeams: RULES.maxTeams,
   });
 }
+
+async function handleEpicLookup({ env, url }) {
+  const nameCheck = validateEpicName(url.searchParams.get('name'));
+  if (!nameCheck.ok) {
+    return jsonResponse(nameCheck.status, { error: nameCheck.error });
+  }
+
+  const epic = createEpicClient(env);
+  let account;
+  try {
+    account = await epic.findAccount(nameCheck.value);
+  } catch (err) {
+    return upstreamFailureResponse(err);
+  }
+
+  if (!account) {
+    return jsonResponse(200, { found: false });
+  }
+  return jsonResponse(200, {
+    found: true,
+    name: account.name,
+    platform: account.platform,
+  });
+}
+
+async function handleRegister({ request, env, db }) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (err) {
+    return jsonResponse(err.status || 400, { error: err.message });
+  }
+
+  const inputCheck = validateRegistrationInput(body);
+  if (!inputCheck.ok) {
+    return jsonResponse(inputCheck.status, { error: inputCheck.error });
+  }
+  const input = inputCheck.value;
+
+  const existingTeams = await db.listTeams();
+  const slotCheck = validateTeamSlot(input.name, existingTeams);
+  if (!slotCheck.ok) {
+    return jsonResponse(slotCheck.status, { error: slotCheck.error });
+  }
+
+  const epic = createEpicClient(env);
+  const discord = createDiscordClient(env);
+  const settled = await Promise.allSettled([
+    epic.findAccount(input.player1),
+    epic.findAccount(input.player2),
+    discord.findMember(input.discord1),
+    discord.findMember(input.discord2),
+  ]);
+
+  const failedLookup = settled.find((r) => r.status === 'rejected');
+  if (failedLookup) {
+    return upstreamFailureResponse(failedLookup.reason);
+  }
+
+  const [epic1, epic2, member1, member2] = settled.map((r) => r.value);
+
+  const missingEpic = [
+    !epic1 && input.player1,
+    !epic2 && input.player2,
+  ].filter(Boolean);
+  if (missingEpic.length > 0) {
+    return jsonResponse(400, {
+      error: `Epic account not found: ${missingEpic.join(', ')}. Check the spelling.`,
+      code: 'EPIC_NOT_FOUND',
+    });
+  }
+
+  const missingDiscord = [
+    !member1 && input.discord1,
+    !member2 && input.discord2,
+  ].filter(Boolean);
+  if (missingDiscord.length > 0) {
+    return jsonResponse(400, {
+      error: `Both players must be in the Discord server. Not found: ${missingDiscord.join(', ')}.`,
+      code: 'DISCORD_NOT_FOUND',
+    });
+  }
+
+  const conflictCheck = validateVerifiedPlayers(
+    { player1: epic1.name, player2: epic2.name, member1, member2 },
+    existingTeams
+  );
+  if (!conflictCheck.ok) {
+    return jsonResponse(conflictCheck.status, { error: conflictCheck.error });
+  }
+
+  const memberIds = [member1.id, member2.id];
+  const roleResults = await Promise.allSettled(
+    memberIds.map((id) => discord.addRole(id))
+  );
+  const failedRole = roleResults.find((r) => r.status === 'rejected');
+  if (failedRole) {
+    const addedIds = memberIds.filter((_, i) => roleResults[i].status === 'fulfilled');
+    if (addedIds.length > 0) {
+      // Discord has no multi-member role transaction; roll back whichever role succeeded.
+      await Promise.allSettled(addedIds.map((id) => discord.removeRole(id)));
+    }
+    return upstreamFailureResponse(failedRole.reason);
+  }
+
+  let created;
+  try {
+    created = await db.addTeam({
+      name: input.name,
+      player1: epic1.name,
+      player2: epic2.name,
+      discord1: member1.username,
+      discord1Id: member1.id,
+      discord2: member2.username,
+      discord2Id: member2.id,
+    });
+  } catch (err) {
+    // Discord and D1 cannot share a transaction; best-effort remove roles if DB insert fails.
+    await Promise.allSettled(memberIds.map((id) => discord.removeRole(id)));
+    throw err;
+  }
+
+  return jsonResponse(201, { team: publicTeam(created) });
+}
+
+async function handleGetLeaderboard({ db }) {
+  const [rawTeams, results] = await Promise.all([
+    db.listTeams(),
+    db.listResults(),
+  ]);
+  const teams = rawTeams.map(publicTeam);
+  return jsonResponse(200, {
+    leaderboard: leaderboard(teams, results),
+    teams,
+    teamCount: teams.length,
+    rules: RULES,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+async function handleAdminGetTeams({ db }) {
+  const [teams, results] = await Promise.all([
+    db.listTeams(),
+    db.listResults(),
+  ]);
+  return jsonResponse(200, {
+    teams,
+    results,
+    rules: RULES,
+  });
+}
+
+async function handleAdminDeleteTeam({ env, url, db }) {
+  const idParam = url.searchParams.get('id');
+  const id = /^\d+$/.test(idParam || '') ? Number(idParam) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return jsonResponse(400, { error: 'Query requires a valid numeric id' });
+  }
+
+  const team = await db.getTeam(id);
+  if (!team) {
+    return jsonResponse(404, { error: 'Team not found' });
+  }
+
+  const discord = createDiscordClient(env);
+  try {
+    await Promise.all([
+      discord.removeRole(team.discord1Id),
+      discord.removeRole(team.discord2Id),
+    ]);
+  } catch (err) {
+    return upstreamFailureResponse(err);
+  }
+
+  const deleted = await db.deleteTeam(id);
+  if (!deleted) {
+    return jsonResponse(404, { error: 'Team not found' });
+  }
+  return jsonResponse(200, { ok: true });
+}
+
+async function handleAdminImport({ request, db }) {
+  let body;
+  try {
+    body = await readJsonBody(request, MAX_IMPORT_BYTES);
+  } catch (err) {
+    return jsonResponse(err.status || 400, { error: err.message });
+  }
+
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    typeof body.html !== 'string' ||
+    !body.html.trim()
+  ) {
+    return jsonResponse(400, { error: 'html must be a non-empty string' });
+  }
+
+  let parsed;
+  try {
+    parsed = parseFnpr(body.html);
+  } catch (err) {
+    return jsonResponse(400, { error: err.message });
+  }
+
+  const matched = matchTeams(parsed, await db.listTeams());
+  return jsonResponse(200, {
+    sessionId: parsed.sessionId,
+    mode: parsed.mode,
+    rows: matched.rows,
+    missingTeams: matched.missingTeams,
+  });
+}
+
+async function handleAdminSaveGame({ request, db, params }) {
+  let body;
+  try {
+    body = await readJsonBody(request);
+  } catch (err) {
+    return jsonResponse(err.status || 400, { error: err.message });
+  }
+
+  const existingTeamIds = new Set((await db.listTeams()).map((t) => t.id));
+  const check = validateGameResults(params[0], body, existingTeamIds);
+  if (!check.ok) {
+    return jsonResponse(400, { error: check.error });
+  }
+
+  await db.replaceGameResults(check.game, check.results);
+  return jsonResponse(200, {
+    ok: true,
+    game: check.game,
+    saved: check.results.length,
+  });
+}
+
+const API_ROUTES = [
+  { method: 'GET', path: '/api/teams', handler: handleGetTeams },
+  { method: 'GET', path: '/api/epic-lookup', handler: handleEpicLookup },
+  { method: 'POST', path: '/api/register', handler: handleRegister },
+  { method: 'GET', path: '/api/leaderboard', handler: handleGetLeaderboard },
+  { method: 'GET', path: '/api/admin/teams', auth: true, handler: handleAdminGetTeams },
+  { method: 'DELETE', path: '/api/admin/teams', auth: true, handler: handleAdminDeleteTeam },
+  { method: 'POST', path: '/api/admin/import', auth: true, handler: handleAdminImport },
+  { method: 'PUT', pattern: /^\/api\/admin\/games\/([^/]+)$/, auth: true, handler: handleAdminSaveGame },
+];
 
 async function handleApiRequest(request, env, url) {
-  const db = createDb(env.DB);
-  const { pathname } = url;
-  const { method } = request;
-
-  if (pathname === '/api/teams') {
-    if (method !== 'GET') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-    const teams = (await db.listTeams()).map(publicTeam);
-    return jsonResponse(200, {
-      teams,
-      count: teams.length,
-      maxTeams: RULES.maxTeams,
-    });
-  }
-
-  if (pathname === '/api/epic-lookup') {
-    if (method !== 'GET') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-    const nameCheck = validateEpicName(url.searchParams.get('name'));
-    if (!nameCheck.ok) {
-      return jsonResponse(nameCheck.status, { error: nameCheck.error });
-    }
-
-    const epic = createEpicClient(env);
-    let account;
-    try {
-      account = await epic.findAccount(nameCheck.value);
-    } catch (err) {
-      return epicFailureResponse(err);
-    }
-
-    if (!account) {
-      return jsonResponse(200, { found: false });
-    }
-    return jsonResponse(200, {
-      found: true,
-      name: account.name,
-      platform: account.platform,
-    });
-  }
-
-  if (pathname === '/api/register') {
-    if (method !== 'POST') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-    let body;
-    try {
-      body = await readJsonBody(request);
-    } catch (err) {
-      return jsonResponse(err.status || 400, { error: err.message });
-    }
-
-    const existingTeams = await db.listTeams();
-    const check = validateRegistration(body, existingTeams);
-    if (!check.ok) {
-      return jsonResponse(check.status, { error: check.error });
-    }
-
-    const epic = createEpicClient(env);
-    const discord = createDiscordClient(env);
-    const [epic1Res, epic2Res, member1Res, member2Res] = await Promise.allSettled([
-      epic.findAccount(check.value.player1),
-      epic.findAccount(check.value.player2),
-      discord.findMember(check.value.discord1),
-      discord.findMember(check.value.discord2),
-    ]);
-
-    if (epic1Res.status === 'rejected') {
-      return epicFailureResponse(epic1Res.reason);
-    }
-    if (epic2Res.status === 'rejected') {
-      return epicFailureResponse(epic2Res.reason);
-    }
-    if (member1Res.status === 'rejected') {
-      return discordFailureResponse(member1Res.reason);
-    }
-    if (member2Res.status === 'rejected') {
-      return discordFailureResponse(member2Res.reason);
-    }
-
-    const epic1 = epic1Res.value;
-    const epic2 = epic2Res.value;
-    const member1 = member1Res.value;
-    const member2 = member2Res.value;
-
-    const missingEpic = [];
-    if (!epic1) missingEpic.push(check.value.player1);
-    if (!epic2) missingEpic.push(check.value.player2);
-    if (missingEpic.length > 0) {
-      const error =
-        missingEpic.length === 1
-          ? `Epic account "${missingEpic[0]}" not found. Check the spelling.`
-          : `Epic accounts "${missingEpic[0]}" and "${missingEpic[1]}" not found. Check the spelling.`;
-      return jsonResponse(400, {
-        error,
-        code: 'EPIC_NOT_FOUND',
-      });
-    }
-
-    const epicCheck = validateEpicPlayers(epic1.name, epic2.name, existingTeams);
-    if (!epicCheck.ok) {
-      return jsonResponse(epicCheck.status, { error: epicCheck.error });
-    }
-
-    const missing = [];
-    if (!member1) missing.push(check.value.discord1);
-    if (!member2) missing.push(check.value.discord2);
-    if (missing.length > 0) {
-      return jsonResponse(400, {
-        error: `Both players must be in the Discord server. Not found: ${missing.join(', ')}.`,
-        code: 'DISCORD_NOT_FOUND',
-      });
-    }
-
-    const memberCheck = validateDiscordMembers(member1, member2, existingTeams);
-    if (!memberCheck.ok) {
-      return jsonResponse(memberCheck.status, { error: memberCheck.error });
-    }
-
-    const roleResults = await Promise.allSettled([
-      discord.addRole(member1.id),
-      discord.addRole(member2.id),
-    ]);
-    const addedIds = [];
-    if (roleResults[0].status === 'fulfilled') addedIds.push(member1.id);
-    if (roleResults[1].status === 'fulfilled') addedIds.push(member2.id);
-    const failedRole = roleResults.find((r) => r.status === 'rejected');
-    if (failedRole) {
-      if (addedIds.length > 0) {
-        await Promise.allSettled(addedIds.map((id) => discord.removeRole(id)));
+  const matches = [];
+  for (const route of API_ROUTES) {
+    if (route.path) {
+      if (route.path === url.pathname) {
+        matches.push({ route, params: [] });
       }
-      return discordFailureResponse(failedRole.reason);
+    } else {
+      const m = url.pathname.match(route.pattern);
+      if (m) {
+        matches.push({ route, params: m.slice(1) });
+      }
     }
-
-    let created;
-    try {
-      created = await db.addTeam({
-        name: check.value.name,
-        player1: epic1.name,
-        player2: epic2.name,
-        discord1: member1.username,
-        discord1Id: member1.id,
-        discord2: member2.username,
-        discord2Id: member2.id,
-      });
-    } catch (err) {
-      await Promise.allSettled([
-        discord.removeRole(member1.id),
-        discord.removeRole(member2.id),
-      ]);
-      throw err;
-    }
-
-    return jsonResponse(201, { team: publicTeam(created) });
   }
 
-  if (pathname === '/api/leaderboard') {
-    if (method !== 'GET') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-    const [rawTeams, results] = await Promise.all([
-      db.listTeams(),
-      db.listResults(),
-    ]);
-    const teams = rawTeams.map(publicTeam);
-    return jsonResponse(200, {
-      leaderboard: leaderboard(teams, results),
-      teams,
-      teamCount: teams.length,
-      maxTeams: RULES.maxTeams,
-      games: RULES.games,
-      mode: RULES.mode,
-      placementPoints: RULES.placementPoints,
-      pointsPerKill: RULES.pointsPerKill,
-      maxScoredKillsPerGame: RULES.maxScoredKillsPerGame,
-      updatedAt: new Date().toISOString(),
-    });
+  if (matches.length === 0) {
+    return jsonResponse(404, { error: 'Not Found' });
   }
 
-  if (pathname === '/api/admin/teams') {
+  if (matches.some(({ route }) => route.auth)) {
     if (!(await isAuthorized(request, env))) {
       return jsonResponse(401, { error: 'Unauthorized' });
     }
+  }
 
-    if (method === 'GET') {
-      const [teams, results] = await Promise.all([
-        db.listTeams(),
-        db.listResults(),
-      ]);
-      return jsonResponse(200, {
-        teams,
-        results,
-        games: RULES.games,
-        maxTeams: RULES.maxTeams,
-      });
-    }
-
-    if (method === 'DELETE') {
-      const idParam = url.searchParams.get('id');
-      if (!idParam || !/^\d+$/.test(idParam)) {
-        return jsonResponse(400, { error: 'Query requires a valid numeric id' });
-      }
-      const id = Number(idParam);
-      if (!Number.isSafeInteger(id) || id < 1) {
-        return jsonResponse(400, { error: 'Query requires a valid numeric id' });
-      }
-
-      const team = await db.getTeam(id);
-      if (!team) {
-        return jsonResponse(404, { error: 'Team not found' });
-      }
-
-      const discord = createDiscordClient(env);
-      try {
-        await Promise.all([
-          discord.removeRole(team.discord1Id),
-          discord.removeRole(team.discord2Id),
-        ]);
-      } catch (err) {
-        return discordFailureResponse(err);
-      }
-
-      const deleted = await db.deleteTeam(id);
-      if (!deleted) {
-        return jsonResponse(404, { error: 'Team not found' });
-      }
-      return jsonResponse(200, { ok: true });
-    }
-
+  const matched = matches.find(({ route }) => route.method === request.method);
+  if (!matched) {
     return jsonResponse(405, { error: 'Method Not Allowed' });
   }
 
-  if (pathname === '/api/admin/import') {
-    if (!(await isAuthorized(request, env))) {
-      return jsonResponse(401, { error: 'Unauthorized' });
-    }
-    if (method !== 'POST') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-
-    let body;
-    try {
-      body = await readJsonBody(request, MAX_IMPORT_BYTES);
-    } catch (err) {
-      return jsonResponse(err.status || 400, { error: err.message });
-    }
-
-    if (
-      !body ||
-      typeof body !== 'object' ||
-      typeof body.html !== 'string' ||
-      !body.html.trim()
-    ) {
-      return jsonResponse(400, { error: 'html must be a non-empty string' });
-    }
-
-    let parsed;
-    try {
-      parsed = parseFnpr(body.html);
-    } catch (err) {
-      return jsonResponse(400, { error: err.message });
-    }
-
-    const matched = matchTeams(parsed, await db.listTeams());
-    return jsonResponse(200, {
-      sessionId: parsed.sessionId,
-      mode: parsed.mode,
-      rows: matched.rows,
-      missingTeams: matched.missingTeams,
-    });
-  }
-
-  const gameMatch = pathname.match(/^\/api\/admin\/games\/([^/]+)$/);
-  if (gameMatch) {
-    if (!(await isAuthorized(request, env))) {
-      return jsonResponse(401, { error: 'Unauthorized' });
-    }
-    if (method !== 'PUT') {
-      return jsonResponse(405, { error: 'Method Not Allowed' });
-    }
-
-    const rawGame = gameMatch[1];
-    if (!/^\d+$/.test(rawGame)) {
-      return jsonResponse(400, {
-        error: `game must be an integer between 1 and ${RULES.games}`,
-      });
-    }
-    const game = Number(rawGame);
-
-    let body;
-    try {
-      body = await readJsonBody(request);
-    } catch (err) {
-      return jsonResponse(err.status || 400, { error: err.message });
-    }
-
-    const existingTeamIds = new Set((await db.listTeams()).map((t) => t.id));
-    const check = validateGameResults(game, body, existingTeamIds);
-    if (!check.ok) {
-      return jsonResponse(400, { error: check.error });
-    }
-
-    await db.replaceGameResults(game, check.results);
-    return jsonResponse(200, { ok: true, game, saved: check.results.length });
-  }
-
-  return jsonResponse(404, { error: 'Not Found' });
+  const db = createDb(env.DB);
+  return matched.route.handler({
+    request,
+    env,
+    url,
+    db,
+    params: matched.params,
+  });
 }
 
 export default {
@@ -486,13 +448,7 @@ export default {
       }
     }
 
-    if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
-    }
-
-    return new Response('Not Found', {
-      status: 404,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
+    const assetRes = await env.ASSETS.fetch(request);
+    return renderHtmlResponse(assetRes);
   },
 };

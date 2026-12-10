@@ -3,44 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tournament Admin · Kaani Cup</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Luckiest+Guy&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/png" href="/img/brand/kaani-cup-logo.png">
-  <link rel="stylesheet" href="/style.css">
+  <title>Tournament Admin · {{eventName}}</title>
+  <site-head></site-head>
   <link rel="stylesheet" href="/admin.css">
 </head>
 <body>
-  <!-- Inline SVG sprite -->
-  <svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
-    <symbol id="ico-crown" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M3 18h18l-1.5-10-4.7 4L12 5l-2.8 7-4.7-4L3 18zm1 2.5h16a1 1 0 0 0 0-2H4a1 1 0 0 0 0 2z"/>
-    </symbol>
-    <symbol id="ico-bolt" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M13.5 2L4 13.5h6.5L9.5 22 20 10.5h-6.5L13.5 2z"/>
-    </symbol>
-    <symbol id="ico-trophy" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M18 4V3H6v1H3v4c0 2.5 1.8 4.5 4.2 4.9.8 1.4 2.1 2.4 3.8 2.7V19H8v2h8v-2h-3v-3.4c1.7-.3 3-1.3 3.8-2.7C19.2 12.5 21 10.5 21 8V4h-3zM5 8V6h1v4.7C5.4 10.1 5 9.1 5 8zm14 0c0 1.1-.4 2.1-1 2.7V6h1v2z"/>
-    </symbol>
-    <symbol id="ico-shield" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 2L4 5.5v6c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9v-6L12 2zm0 3.2l5 2.2v4.1c0 3.5-2.2 6.8-5 7.9V5.2z"/>
-    </symbol>
-    <symbol id="ico-controller" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M6.5 6C3.5 6 2 8.7 2 12.2c0 2.6.9 5.3 2.7 5.8 1.4.4 2.6-.7 3.7-2h7.2c1.1 1.3 2.3 2.4 3.7 2 1.8-.5 2.7-3.2 2.7-5.8C22 8.7 20.5 6 17.5 6h-11zM7 9.5h1.5V11H10v1.5H8.5V14H7v-1.5H5.5V11H7V9.5zm8.75.75a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5zm2.5 2a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 0 1 0-2.5z"/>
-    </symbol>
-    <symbol id="ico-crosshair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
-      <circle cx="12" cy="12" r="7"/>
-      <path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>
-      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
-    </symbol>
-    <symbol id="ico-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
-      <path d="M4 6h16M4 12h16M4 18h16"/>
-    </symbol>
-    <symbol id="ico-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square">
-      <path d="M6 6l12 12M18 6L6 18"/>
-    </symbol>
-  </svg>
+  <site-sprite></site-sprite>
 
   <div class="app-shell">
     <aside class="sidebar" id="admin-sidebar" aria-label="Console navigation">
@@ -82,7 +50,7 @@
       </nav>
 
       <div class="sidebar-foot">
-        Middle East · Duos Reload · 20 teams max · 6 games
+        {{region}} · {{teamFormat}} {{gameMode}} · {{maxTeams}} teams max · {{games}} games
       </div>
     </aside>
 
@@ -92,11 +60,11 @@
           <button type="button" class="fn-btn fn-btn-blue fn-btn-sm fn-btn-icon admin-menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="admin-sidebar" aria-label="Open menu">
             <svg class="fn-icon" aria-hidden="true"><use href="#ico-menu"/></svg>
           </button>
-          <div class="crumb">KAANI CUP / <strong>Tournament Admin</strong></div>
+          <div class="crumb">{{eventName}} / <strong>Tournament Admin</strong></div>
         </div>
         <div class="topbar-right">
           <div class="scope-divider">
-            <span class="scope-label" id="topbar-scope">Duos Reload · Middle East</span>
+            <span class="scope-label" id="topbar-scope">{{teamFormat}} {{gameMode}} · {{region}}</span>
             <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm" id="logout-btn" hidden>
               <span>Lock</span>
             </button>
@@ -113,11 +81,11 @@
         <section class="kpis" id="admin-kpis" aria-label="Tournament progress" hidden>
           <div class="kpi">
             <div class="kpi-label">Registered Duos</div>
-            <div class="kpi-value" id="kpi-teams">0<small>/ 20</small></div>
+            <div class="kpi-value" id="kpi-teams">0<small>/ {{maxTeams}}</small></div>
           </div>
           <div class="kpi">
             <div class="kpi-label">Games Saved</div>
-            <div class="kpi-value" id="kpi-games">0<small>/ 6</small></div>
+            <div class="kpi-value" id="kpi-games">0<small>/ {{games}}</small></div>
           </div>
           <div class="kpi">
             <div class="kpi-label">Recorded Rows</div>
@@ -125,20 +93,20 @@
           </div>
           <div class="kpi">
             <div class="kpi-label">Open Slots</div>
-            <div class="kpi-value" id="kpi-open">20</div>
+            <div class="kpi-value" id="kpi-open">{{maxTeams}}</div>
           </div>
         </section>
 
         <section class="game-strip" id="game-strip" aria-label="Games overview" hidden></section>
 
         <div class="grid-12" id="auth-card">
-          <section class="panel span-7" aria-labelledby="auth-heading">
+          <section class="fn-panel panel span-7" aria-labelledby="auth-heading">
             <div class="panel-head">
               <h2 id="auth-heading">Admin Sign In</h2>
               <span class="panel-meta">Host Session</span>
             </div>
             <form id="auth-form" class="form-row">
-              <div class="field">
+              <div class="form-field field">
                 <label for="admin-password">Admin Password</label>
                 <input id="admin-password" type="password" autocomplete="current-password" placeholder="Enter host password" required>
               </div>
@@ -165,7 +133,7 @@
             </div>
           </section>
 
-          <section class="panel span-5" aria-labelledby="lobby-summary-heading">
+          <section class="fn-panel panel span-5" aria-labelledby="lobby-summary-heading">
             <div class="panel-head">
               <h2 id="lobby-summary-heading">Lobby Status</h2>
               <span class="panel-meta">Public Summary</span>
@@ -177,15 +145,15 @@
               </div>
               <div class="overview-row">
                 <span class="overview-key">Format</span>
-                <span class="overview-val" id="public-mode">Duos Reload (ME)</span>
+                <span class="overview-val" id="public-mode">{{mode}}</span>
               </div>
               <div class="overview-row">
                 <span class="overview-key">Scheduled games</span>
-                <span class="overview-val" id="public-games">6</span>
+                <span class="overview-val" id="public-games">{{games}}</span>
               </div>
               <div class="overview-row">
                 <span class="overview-key">Elimination scoring</span>
-                <span class="overview-val" id="public-ppk">2 pt / kill · max 20/game</span>
+                <span class="overview-val" id="public-ppk">{{pointsPerKill}} pt / kill · max {{maxKillPointsPerGame}}/game</span>
               </div>
               <div class="overview-row">
                 <span class="overview-key">Tie-breakers</span>
@@ -194,13 +162,13 @@
             </div>
           </section>
 
-          <section class="panel span-12" aria-labelledby="public-preview-heading">
+          <section class="fn-panel panel span-12" aria-labelledby="public-preview-heading">
             <div class="panel-head">
               <h2 id="public-preview-heading">Current Standings Snapshot</h2>
               <span class="panel-meta">Sign in above to import replays or edit teams</span>
             </div>
             <div class="table-wrap">
-              <table>
+              <table class="fn-table">
                 <thead>
                   <tr>
                     <th scope="col">#</th>
@@ -219,18 +187,18 @@
           </section>
         </div>
 
-        <section class="panel" id="import-card" hidden>
+        <section class="fn-panel panel" id="import-card" data-placement-min="{{placementMin}}" data-placement-max="{{placementMax}}" hidden>
           <div class="panel-head">
             <h2>Import Or Enter Game Results</h2>
             <span class="panel-meta">FNPR HTML Parser &amp; Manual Editor</span>
           </div>
 
           <div class="toolbar">
-            <div class="field">
+            <div class="form-field field">
               <label for="game-select">Game</label>
               <select id="game-select"></select>
             </div>
-            <div class="field">
+            <div class="form-field field">
               <label for="fnpr-file">Upload FNPR File (.html)</label>
               <input id="fnpr-file" type="file" accept=".html,.htm,text/html">
             </div>
@@ -254,7 +222,7 @@
 
           <div id="preview-section" hidden>
             <div class="table-wrap">
-              <table>
+              <table class="fn-table">
                 <thead>
                   <tr>
                     <th scope="col">Replay Players</th>
@@ -286,13 +254,13 @@
           <div class="status-msg" id="game-status" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="panel" id="teams-card" hidden>
+        <section class="fn-panel panel" id="teams-card" hidden>
           <div class="panel-head">
             <h2 id="teams-heading">Registered Teams</h2>
             <span class="panel-meta">Discord handles visible to admins only</span>
           </div>
           <div class="table-wrap">
-            <table>
+            <table class="fn-table">
               <thead>
                 <tr>
                   <th scope="col">#</th>
@@ -313,626 +281,6 @@
     </div>
   </div>
 
-  <script src="/site.js"></script>
-  <script>
-    const STORAGE_KEY = 'chsefn_admin_password';
-
-    const sidebar = document.getElementById('admin-sidebar');
-    const menuToggle = document.getElementById('menu-toggle');
-    const sidebarClose = document.getElementById('sidebar-close');
-    if (menuToggle && sidebar) {
-      const toggleNav = (open) => {
-        sidebar.classList.toggle('is-open', open);
-        menuToggle.setAttribute('aria-expanded', String(open));
-      };
-      menuToggle.addEventListener('click', () => toggleNav(!sidebar.classList.contains('is-open')));
-      if (sidebarClose) sidebarClose.addEventListener('click', () => toggleNav(false));
-      sidebar.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => toggleNav(false)));
-    }
-
-    const authCard = document.getElementById('auth-card');
-    const adminKpis = document.getElementById('admin-kpis');
-    const gameStrip = document.getElementById('game-strip');
-    const importCard = document.getElementById('import-card');
-    const teamsCard = document.getElementById('teams-card');
-    const logoutBtn = document.getElementById('logout-btn');
-    const authForm = document.getElementById('auth-form');
-    const passwordInput = document.getElementById('admin-password');
-    const authStatus = document.getElementById('auth-status');
-
-    const kpiTeams = document.getElementById('kpi-teams');
-    const kpiGames = document.getElementById('kpi-games');
-    const kpiRows = document.getElementById('kpi-rows');
-    const kpiOpen = document.getElementById('kpi-open');
-
-    const gameSelect = document.getElementById('game-select');
-    const fnprFileInput = document.getElementById('fnpr-file');
-    const manualBtn = document.getElementById('manual-btn');
-    const loadSavedBtn = document.getElementById('load-saved-btn');
-    const importMeta = document.getElementById('import-meta');
-    const placementWarning = document.getElementById('placement-warning');
-    const previewSection = document.getElementById('preview-section');
-    const previewBody = document.getElementById('preview-body');
-    const missingBox = document.getElementById('missing-box');
-    const missingTitle = document.getElementById('missing-title');
-    const missingList = document.getElementById('missing-list');
-    const saveGameBtn = document.getElementById('save-game-btn');
-    const addRowBtn = document.getElementById('add-row-btn');
-    const gameStatus = document.getElementById('game-status');
-
-    const teamsHeading = document.getElementById('teams-heading');
-    const teamsBody = document.getElementById('teams-body');
-    const teamsStatus = document.getElementById('teams-status');
-
-    let isAuthenticated = false;
-    let registeredTeams = [];
-    let savedResults = [];
-    let totalGames = 6;
-    let maxTeams = 20;
-    let previewRows = [];
-
-    function renderPublicOverview(data) {
-      if (!data) return;
-      const pubTeams = document.getElementById('public-teams-count');
-      const pubMode = document.getElementById('public-mode');
-      const pubGames = document.getElementById('public-games');
-      const pubPpk = document.getElementById('public-ppk');
-      const pubBody = document.getElementById('public-standings-body');
-      if (pubTeams) pubTeams.textContent = `${data.teamCount} / ${data.maxTeams}`;
-      if (pubMode && data.mode) pubMode.textContent = data.mode;
-      if (pubGames) pubGames.textContent = String(data.games);
-      if (pubPpk) pubPpk.textContent = `${data.pointsPerKill} pt / kill · max ${data.pointsPerKill * data.maxScoredKillsPerGame}/game`;
-      if (pubBody) {
-        pubBody.replaceChildren();
-        const top = (data.leaderboard || []).slice(0, 6);
-        if (!top.length) {
-          const tr = document.createElement('tr');
-          const td = el('td', 'empty-state', 'No teams registered yet. Open slots will appear here as teams join.');
-          td.colSpan = 6;
-          tr.appendChild(td);
-          pubBody.appendChild(tr);
-        } else {
-          for (const row of top) {
-            const tr = document.createElement('tr');
-            tr.appendChild(el('td', '', row.rank));
-            const nameTd = el('td', 'team-name', row.name);
-            nameTd.setAttribute('dir', 'auto');
-            tr.appendChild(nameTd);
-            const playersTd = el('td', '', (row.players || []).join(' & '));
-            playersTd.setAttribute('dir', 'auto');
-            tr.appendChild(playersTd);
-            tr.appendChild(el('td', 'num', row.wins));
-            tr.appendChild(el('td', 'num', row.kills));
-            tr.appendChild(el('td', 'num', row.points));
-            pubBody.appendChild(tr);
-          }
-        }
-      }
-    }
-
-    function getPassword() {
-      return sessionStorage.getItem(STORAGE_KEY) || '';
-    }
-
-    function setStatus(node, text, kind = '') {
-      node.textContent = text;
-      node.className = kind ? `status-msg ${kind}` : 'status-msg';
-    }
-
-    function setAuthenticated(authenticated) {
-      isAuthenticated = authenticated;
-      authCard.hidden = authenticated;
-      adminKpis.hidden = !authenticated;
-      gameStrip.hidden = !authenticated;
-      importCard.hidden = !authenticated;
-      teamsCard.hidden = !authenticated;
-      logoutBtn.hidden = !authenticated;
-    }
-
-    function el(tag, className, text) {
-      const node = document.createElement(tag);
-      if (className) node.className = className;
-      if (text !== undefined) node.textContent = String(text);
-      return node;
-    }
-
-    function handleAuthLoss() {
-      sessionStorage.removeItem(STORAGE_KEY);
-      setAuthenticated(false);
-      setStatus(authStatus, 'Session expired or password changed.', 'err');
-    }
-
-    async function api(url, options = {}) {
-      const headers = {
-        Authorization: `Bearer ${getPassword()}`,
-        ...(options.headers || {}),
-      };
-      const res = await fetch(url, { ...options, headers });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = new Error(data.error || `Request failed (${res.status})`);
-        err.status = res.status;
-        throw err;
-      }
-      return data;
-    }
-
-    function updateLoadSavedButton() {
-      const game = Number(gameSelect.value);
-      const count = savedResults.filter((r) => r.game === game).length;
-      loadSavedBtn.hidden = count === 0;
-      loadSavedBtn.replaceChildren(el('span', '', `Load Saved (${count})`));
-      renderGameStrip();
-    }
-
-    function renderKpis() {
-      const gamesSaved = new Set(savedResults.map((r) => r.game)).size;
-      const openSlots = Math.max(0, maxTeams - registeredTeams.length);
-      kpiTeams.replaceChildren(
-        document.createTextNode(String(registeredTeams.length)),
-        el('small', '', `/ ${maxTeams}`)
-      );
-      kpiGames.replaceChildren(
-        document.createTextNode(String(gamesSaved)),
-        el('small', '', `/ ${totalGames}`)
-      );
-      kpiRows.textContent = String(savedResults.length);
-      kpiOpen.textContent = String(openSlots);
-    }
-
-    function renderGameStrip() {
-      if (!gameStrip) return;
-      const current = Number(gameSelect.value || '1');
-      gameStrip.replaceChildren();
-      for (let g = 1; g <= totalGames; g += 1) {
-        const count = savedResults.filter((r) => r.game === g).length;
-        const tile = el(
-          'button',
-          `game-tile${count > 0 ? ' is-saved' : ''}${g === current ? ' is-selected' : ''}`
-        );
-        tile.type = 'button';
-        tile.setAttribute('aria-pressed', String(g === current));
-        tile.appendChild(el('span', 'game-tile-name', `Game ${g}`));
-        tile.appendChild(
-          el('span', 'game-tile-count', count > 0 ? `${count} saved` : 'Pending')
-        );
-        tile.addEventListener('click', () => {
-          gameSelect.value = String(g);
-          updateLoadSavedButton();
-        });
-        gameStrip.appendChild(tile);
-      }
-    }
-
-    function renderGameSelector() {
-      const prev = gameSelect.value || '1';
-      gameSelect.replaceChildren();
-      for (let g = 1; g <= totalGames; g += 1) {
-        const savedCount = savedResults.filter((r) => r.game === g).length;
-        const label = savedCount > 0 ? `Game ${g} (${savedCount} saved)` : `Game ${g}`;
-        const opt = el('option', '', label);
-        opt.value = String(g);
-        gameSelect.appendChild(opt);
-      }
-      gameSelect.value = Number(prev) >= 1 && Number(prev) <= totalGames ? prev : '1';
-      updateLoadSavedButton();
-    }
-
-    function updatePlacementWarning() {
-      const hasMissingPlacement = previewRows.some(
-        (row) => row.placement === '' || row.placement === null || row.placement === undefined
-      );
-      placementWarning.hidden = !hasMissingPlacement;
-    }
-
-    function renderMissingTeams() {
-      const selectedIds = new Set(
-        previewRows.map((r) => r.teamId).filter((id) => Number.isInteger(id))
-      );
-      const missing = registeredTeams.filter((t) => !selectedIds.has(t.id));
-
-      missingList.replaceChildren();
-      if (!missing.length) {
-        missingBox.hidden = true;
-        return;
-      }
-
-      missingBox.hidden = false;
-      missingTitle.textContent = `Registered teams missing from preview (${missing.length})`;
-      for (const team of missing) {
-        const chip = el('span', 'missing-chip');
-        const label = el('span', '', `${team.name} (${team.player1} & ${team.player2})`);
-        label.setAttribute('dir', 'auto');
-        chip.appendChild(label);
-        const addBtn = el('button', '', '+ Add');
-        addBtn.type = 'button';
-        addBtn.setAttribute('aria-label', `Add ${team.name} to preview`);
-        addBtn.addEventListener('click', () => {
-          previewRows.push({
-            teamId: team.id,
-            placement: '',
-            kills: '',
-            playersText: 'Added manually',
-            reason: null,
-          });
-          renderPreview();
-        });
-        chip.appendChild(addBtn);
-        missingList.appendChild(chip);
-      }
-    }
-
-    function renderPreview() {
-      previewSection.hidden = previewRows.length === 0;
-      previewBody.replaceChildren();
-
-      previewRows.forEach((row, index) => {
-        const tr = document.createElement('tr');
-        if (row.teamId === null) tr.className = 'row-unmatched';
-
-        const playersTd = document.createElement('td');
-        const pText = el('div', '', row.playersText);
-        pText.setAttribute('dir', 'auto');
-        playersTd.appendChild(pText);
-        if (row.teamId === null && row.reason) {
-          playersTd.appendChild(el('div', 'match-reason', row.reason));
-        }
-        tr.appendChild(playersTd);
-
-        const teamTd = document.createElement('td');
-        const select = el('select', 'cell-input');
-        select.setAttribute('aria-label', `Registered team for row ${index + 1}`);
-        const skipOpt = el('option', '', 'Skip / Unmatched');
-        skipOpt.value = '';
-        select.appendChild(skipOpt);
-
-        for (const team of registeredTeams) {
-          const opt = el('option', '', `${team.name} (${team.player1} & ${team.player2})`);
-          opt.value = String(team.id);
-          select.appendChild(opt);
-        }
-        select.value = row.teamId !== null ? String(row.teamId) : '';
-        select.addEventListener('change', () => {
-          row.teamId = select.value ? Number(select.value) : null;
-          tr.className = row.teamId === null ? 'row-unmatched' : '';
-          renderMissingTeams();
-        });
-        teamTd.appendChild(select);
-        tr.appendChild(teamTd);
-
-        const placeTd = el('td', 'num');
-        const placeInput = el('input', 'cell-input cell-num');
-        placeInput.type = 'number';
-        placeInput.min = '1';
-        placeInput.max = '100';
-        placeInput.step = '1';
-        placeInput.placeholder = '-';
-        placeInput.setAttribute('aria-label', `Placement for row ${index + 1}`);
-        placeInput.value = row.placement === null || row.placement === undefined ? '' : String(row.placement);
-        placeInput.addEventListener('input', () => {
-          row.placement = placeInput.value.trim();
-          updatePlacementWarning();
-        });
-        placeTd.appendChild(placeInput);
-        tr.appendChild(placeTd);
-
-        const killsTd = el('td', 'num');
-        const killsInput = el('input', 'cell-input cell-num');
-        killsInput.type = 'number';
-        killsInput.min = '0';
-        killsInput.step = '1';
-        killsInput.placeholder = '0';
-        killsInput.setAttribute('aria-label', `Kills for row ${index + 1}`);
-        killsInput.value = row.kills === null || row.kills === undefined ? '' : String(row.kills);
-        killsInput.addEventListener('input', () => {
-          row.kills = killsInput.value.trim();
-        });
-        killsTd.appendChild(killsInput);
-        tr.appendChild(killsTd);
-
-        const actionTd = el('td', 'num');
-        const removeBtn = el('button', 'fn-btn fn-btn-danger fn-btn-sm');
-        removeBtn.type = 'button';
-        removeBtn.appendChild(el('span', '', 'Remove'));
-        removeBtn.addEventListener('click', () => {
-          previewRows.splice(index, 1);
-          renderPreview();
-        });
-        actionTd.appendChild(removeBtn);
-        tr.appendChild(actionTd);
-
-        previewBody.appendChild(tr);
-      });
-
-      updatePlacementWarning();
-      renderMissingTeams();
-    }
-
-    function renderTeamsTable() {
-      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})`;
-      teamsBody.replaceChildren();
-
-      if (!registeredTeams.length) {
-        const tr = document.createElement('tr');
-        const td = el('td', 'empty-state', 'No teams registered yet.');
-        td.colSpan = 5;
-        tr.appendChild(td);
-        teamsBody.appendChild(tr);
-        return;
-      }
-
-      registeredTeams.forEach((team, idx) => {
-        const tr = document.createElement('tr');
-        tr.appendChild(el('td', '', idx + 1));
-
-        const nameTd = el('td', 'team-name', team.name);
-        nameTd.setAttribute('dir', 'auto');
-        tr.appendChild(nameTd);
-
-        const epicTd = document.createElement('td');
-        epicTd.setAttribute('dir', 'auto');
-        const p1 = el('span', '', team.player1);
-        p1.setAttribute('dir', 'auto');
-        const p2 = el('span', '', team.player2);
-        p2.setAttribute('dir', 'auto');
-        epicTd.append(p1, ' & ', p2);
-        tr.appendChild(epicTd);
-
-        const discordTd = document.createElement('td');
-        discordTd.setAttribute('dir', 'auto');
-        const d1 = el('span', '', team.discord1);
-        d1.setAttribute('dir', 'auto');
-        const d2 = el('span', '', team.discord2);
-        d2.setAttribute('dir', 'auto');
-        discordTd.append(d1, ' & ', d2);
-        tr.appendChild(discordTd);
-
-        const actionTd = el('td', 'num');
-        const delBtn = el('button', 'fn-btn fn-btn-danger fn-btn-sm');
-        delBtn.type = 'button';
-        delBtn.appendChild(el('span', '', 'Delete'));
-        delBtn.addEventListener('click', async () => {
-          if (!confirm(`Delete team "${team.name}", remove their Discord participant roles, and delete all of its recorded game results?`)) {
-            return;
-          }
-          setStatus(teamsStatus, '');
-          try {
-            const qs = new URLSearchParams({ id: String(team.id) });
-            await api(`/api/admin/teams?${qs}`, { method: 'DELETE' });
-            previewRows = previewRows.map((r) =>
-              r.teamId === team.id ? { ...r, teamId: null, reason: 'Team was deleted' } : r
-            );
-            setStatus(teamsStatus, `Deleted team "${team.name}".`, 'ok');
-            await poller.refresh();
-            if (previewRows.length) renderPreview();
-          } catch (err) {
-            if (err.status === 401) return handleAuthLoss();
-            setStatus(teamsStatus, err.message, 'err');
-          }
-        });
-        actionTd.appendChild(delBtn);
-        tr.appendChild(actionTd);
-
-        teamsBody.appendChild(tr);
-      });
-    }
-
-    function applyAdminData(data) {
-      registeredTeams = data.teams;
-      savedResults = data.results;
-      totalGames = data.games;
-      maxTeams = data.maxTeams;
-      renderKpis();
-      renderGameSelector();
-      renderTeamsTable();
-    }
-
-    async function refreshAdminData() {
-      const data = await api('/api/admin/teams');
-      applyAdminData(data);
-    }
-
-    async function signInWithPassword(password) {
-      sessionStorage.setItem(STORAGE_KEY, password);
-      try {
-        await refreshAdminData();
-        setAuthenticated(true);
-        setStatus(authStatus, '');
-      } catch (err) {
-        sessionStorage.removeItem(STORAGE_KEY);
-        setAuthenticated(false);
-        setStatus(authStatus, err.status === 401 ? 'Incorrect password.' : err.message, 'err');
-      }
-    }
-
-    authForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      await signInWithPassword(passwordInput.value);
-      passwordInput.value = '';
-    });
-
-    logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem(STORAGE_KEY);
-      previewRows = [];
-      renderPreview();
-      setAuthenticated(false);
-      setStatus(gameStatus, '');
-      setStatus(teamsStatus, '');
-      poller.refresh();
-    });
-
-    gameSelect.addEventListener('change', () => {
-      updateLoadSavedButton();
-    });
-
-    fnprFileInput.addEventListener('change', () => {
-      const file = fnprFileInput.files?.[0];
-      if (!file) return;
-      setStatus(gameStatus, 'Reading and matching FNPR file…');
-
-      const reader = new FileReader();
-      reader.onerror = () => {
-        setStatus(gameStatus, 'Could not read the selected file.', 'err');
-      };
-      reader.onload = async () => {
-        try {
-          const data = await api('/api/admin/import', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ html: String(reader.result || '') }),
-          });
-
-          const metaParts = [];
-          if (data.mode) metaParts.push(`Mode: ${data.mode}`);
-          if (data.sessionId) metaParts.push(`SessionID: ${data.sessionId}`);
-          metaParts.push(`${data.rows.length} human team row(s) found`);
-          importMeta.textContent = metaParts.join(' · ');
-          importMeta.hidden = false;
-
-          previewRows = data.rows.map((row) => ({
-            teamId: row.teamId,
-            placement: row.placement === null ? '' : row.placement,
-            kills: row.kills,
-            playersText: row.players
-              .filter((p) => !p.bot)
-              .map((p) => `(${p.kills}) ${p.name}`)
-              .join(', '),
-            reason: row.reason,
-          }));
-
-          renderPreview();
-          setStatus(
-            gameStatus,
-            `Loaded ${file.name}. Review matches below and click "Save Game".`,
-            'ok'
-          );
-        } catch (err) {
-          if (err.status === 401) return handleAuthLoss();
-          setStatus(gameStatus, err.message, 'err');
-        } finally {
-          fnprFileInput.value = '';
-        }
-      };
-      reader.readAsText(file);
-    });
-
-    manualBtn.addEventListener('click', () => {
-      setStatus(gameStatus, '');
-      importMeta.hidden = true;
-      if (!registeredTeams.length) {
-        setStatus(gameStatus, 'No teams are registered yet.', 'err');
-        return;
-      }
-      previewRows = registeredTeams.map((team) => ({
-        teamId: team.id,
-        placement: '',
-        kills: '',
-        playersText: 'Manual entry',
-        reason: null,
-      }));
-      renderPreview();
-    });
-
-    loadSavedBtn.addEventListener('click', () => {
-      setStatus(gameStatus, '');
-      importMeta.hidden = true;
-      const game = Number(gameSelect.value);
-      const rows = savedResults.filter((r) => r.game === game);
-      previewRows = rows.map((r) => ({
-        teamId: r.teamId,
-        placement: r.placement,
-        kills: r.kills,
-        playersText: `Saved Game ${game}`,
-        reason: null,
-      }));
-      renderPreview();
-    });
-
-    addRowBtn.addEventListener('click', () => {
-      previewRows.push({
-        teamId: null,
-        placement: '',
-        kills: '',
-        playersText: 'Manual entry',
-        reason: 'Select a registered team',
-      });
-      renderPreview();
-    });
-
-    saveGameBtn.addEventListener('click', async () => {
-      setStatus(gameStatus, '');
-      const game = Number(gameSelect.value);
-      const results = [];
-
-      for (let i = 0; i < previewRows.length; i += 1) {
-        const row = previewRows[i];
-        if (row.teamId === null) continue;
-
-        const placement = Number(row.placement);
-        const kills = Number(row.kills);
-        if (row.placement === '' || !Number.isInteger(placement) || placement < 1 || placement > 100) {
-          setStatus(gameStatus, `Row ${i + 1}: enter a valid placement (1–100).`, 'err');
-          return;
-        }
-        if (row.kills === '' || !Number.isInteger(kills) || kills < 0) {
-          setStatus(gameStatus, `Row ${i + 1}: enter valid kills (0 or more).`, 'err');
-          return;
-        }
-        results.push({ teamId: row.teamId, placement, kills });
-      }
-
-      if (!results.length) {
-        setStatus(gameStatus, 'Assign at least one registered team before saving.', 'err');
-        return;
-      }
-
-      saveGameBtn.disabled = true;
-      try {
-        const data = await api(`/api/admin/games/${game}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ results }),
-        });
-        setStatus(
-          gameStatus,
-          `Saved ${data.saved} team result(s) for Game ${data.game}. Leaderboard updated live.`,
-          'ok'
-        );
-        await poller.refresh();
-      } catch (err) {
-        if (err.status === 401) return handleAuthLoss();
-        setStatus(gameStatus, err.message, 'err');
-      } finally {
-        saveGameBtn.disabled = false;
-      }
-    });
-
-    const poller = window.CHSE_SITE.createPoller({
-      fetcher: async () => {
-        if (isAuthenticated) {
-          return { kind: 'admin', data: await api('/api/admin/teams') };
-        }
-        const res = await fetch('/api/leaderboard', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`Request failed (${res.status})`);
-        return { kind: 'public', data: await res.json() };
-      },
-      onData: (result) => {
-        if (result.kind === 'admin') {
-          if (isAuthenticated) applyAdminData(result.data);
-        } else {
-          renderPublicOverview(result.data);
-        }
-      },
-      onError: (err) => {
-        if (isAuthenticated && err && err.status === 401) {
-          handleAuthLoss();
-        }
-      },
-    });
-
-    if (getPassword()) {
-      signInWithPassword(getPassword());
-    }
-  </script>
+  <script type="module" src="/admin.js"></script>
 </body>
 </html>

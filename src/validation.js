@@ -1,121 +1,79 @@
+import { LIMITS, RULES } from './event.js';
 import { normalizeName } from './names.js';
-import { RULES } from './rules.js';
 
-const DISCORD_USERNAME_RE = /^[a-z0-9_.]{2,32}$/;
-
-export const EPIC_NAME_MIN = 3;
-export const EPIC_NAME_MAX = 16;
+const DISCORD_USERNAME_RE = new RegExp(
+  `^[a-z0-9_.]{${LIMITS.discordMin},${LIMITS.discordMax}}$`
+);
 
 function cleanField(value) {
   return typeof value === 'string' ? value.trim() : null;
 }
 
+function normalizeDiscordUsername(value) {
+  const cleaned = cleanField(value);
+  if (cleaned === null) return null;
+  const withoutAt = cleaned.startsWith('@') ? cleaned.slice(1) : cleaned;
+  return withoutAt.toLowerCase();
+}
+
 export function validateEpicName(value, label = 'Epic name') {
   const cleaned = cleanField(value);
-  if (!cleaned || cleaned.length < EPIC_NAME_MIN || cleaned.length > EPIC_NAME_MAX) {
+  if (
+    !cleaned ||
+    cleaned.length < LIMITS.epicNameMin ||
+    cleaned.length > LIMITS.epicNameMax
+  ) {
     return {
       ok: false,
       status: 400,
-      error: `${label} must be between ${EPIC_NAME_MIN} and ${EPIC_NAME_MAX} characters`,
+      error: `${label} must be between ${LIMITS.epicNameMin} and ${LIMITS.epicNameMax} characters`,
     };
   }
   return { ok: true, value: cleaned };
 }
 
-export function validateEpicPlayers(player1, player2, existingTeams) {
-  const norm1 = normalizeName(player1);
-  const norm2 = normalizeName(player2);
-  if (norm1 === norm2) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'Player 1 and Player 2 must be different Epic names',
-    };
-  }
-
-  const usedPlayers = new Set();
-  for (const team of existingTeams) {
-    usedPlayers.add(normalizeName(team.player1));
-    usedPlayers.add(normalizeName(team.player2));
-  }
-
-  if (usedPlayers.has(norm1)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Epic name "${player1}" is already registered on another team`,
-    };
-  }
-  if (usedPlayers.has(norm2)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Epic name "${player2}" is already registered on another team`,
-    };
-  }
-
-  return { ok: true };
-}
-
-export function normalizeDiscordUsername(value) {
-  if (typeof value !== 'string') return null;
-  let cleaned = value.trim();
-  if (cleaned.startsWith('@')) {
-    cleaned = cleaned.slice(1);
-  }
-  return cleaned.toLowerCase();
-}
-
-export function validateRegistration(body, existingTeams) {
+export function validateRegistrationInput(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { ok: false, status: 400, error: 'Body must be a JSON object' };
   }
 
   const teamName = cleanField(body.teamName);
-  const player1Check = validateEpicName(body.player1, 'Player 1 Epic name');
-  const player2Check = validateEpicName(body.player2, 'Player 2 Epic name');
-  const discord1 = normalizeDiscordUsername(body.discord1);
-  const discord2 = normalizeDiscordUsername(body.discord2);
-
-  if (!teamName || teamName.length < 2 || teamName.length > 32) {
+  if (
+    !teamName ||
+    teamName.length < LIMITS.teamNameMin ||
+    teamName.length > LIMITS.teamNameMax
+  ) {
     return {
       ok: false,
       status: 400,
-      error: 'Team name must be between 2 and 32 characters',
+      error: `Team name must be between ${LIMITS.teamNameMin} and ${LIMITS.teamNameMax} characters`,
     };
   }
-  if (!player1Check.ok) {
-    return player1Check;
-  }
-  if (!player2Check.ok) {
-    return player2Check;
-  }
-  const player1 = player1Check.value;
-  const player2 = player2Check.value;
+
+  const player1Check = validateEpicName(body.player1, 'Player 1 Epic name');
+  if (!player1Check.ok) return player1Check;
+
+  const player2Check = validateEpicName(body.player2, 'Player 2 Epic name');
+  if (!player2Check.ok) return player2Check;
+
+  const discord1 = normalizeDiscordUsername(body.discord1);
   if (!discord1 || !DISCORD_USERNAME_RE.test(discord1)) {
     return {
       ok: false,
       status: 400,
-      error:
-        'Player 1 Discord username must be 2–32 characters using only letters, numbers, underscores, or periods (no #1234)',
+      error: `Player 1 Discord username must be ${LIMITS.discordMin}–${LIMITS.discordMax} characters using only letters, numbers, underscores, or periods (no #1234)`,
     };
   }
+
+  const discord2 = normalizeDiscordUsername(body.discord2);
   if (!discord2 || !DISCORD_USERNAME_RE.test(discord2)) {
     return {
       ok: false,
       status: 400,
-      error:
-        'Player 2 Discord username must be 2–32 characters using only letters, numbers, underscores, or periods (no #1234)',
+      error: `Player 2 Discord username must be ${LIMITS.discordMin}–${LIMITS.discordMax} characters using only letters, numbers, underscores, or periods (no #1234)`,
     };
   }
 
-  if (normalizeName(player1) === normalizeName(player2)) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'Player 1 and Player 2 must be different Epic names',
-    };
-  }
   if (discord1 === discord2) {
     return {
       ok: false,
@@ -124,6 +82,19 @@ export function validateRegistration(body, existingTeams) {
     };
   }
 
+  return {
+    ok: true,
+    value: {
+      name: teamName,
+      player1: player1Check.value,
+      player2: player2Check.value,
+      discord1,
+      discord2,
+    },
+  };
+}
+
+export function validateTeamSlot(teamName, existingTeams) {
   if (existingTeams.length >= RULES.maxTeams) {
     return {
       ok: false,
@@ -143,18 +114,45 @@ export function validateRegistration(body, existingTeams) {
     }
   }
 
-  const epicDupCheck = validateEpicPlayers(player1, player2, existingTeams);
-  if (!epicDupCheck.ok) {
-    return epicDupCheck;
-  }
-
-  return {
-    ok: true,
-    value: { name: teamName, player1, player2, discord1, discord2 },
-  };
+  return { ok: true };
 }
 
-export function validateDiscordMembers(member1, member2, existingTeams) {
+export function validateVerifiedPlayers(
+  { player1, player2, member1, member2 },
+  existingTeams
+) {
+  const norm1 = normalizeName(player1);
+  const norm2 = normalizeName(player2);
+  if (norm1 === norm2) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Player 1 and Player 2 must be different Epic names',
+    };
+  }
+
+  const usedPlayers = new Set();
+  const usedDiscordIds = new Set();
+  for (const team of existingTeams) {
+    usedPlayers.add(normalizeName(team.player1));
+    usedPlayers.add(normalizeName(team.player2));
+    if (team.discord1Id) usedDiscordIds.add(team.discord1Id);
+    if (team.discord2Id) usedDiscordIds.add(team.discord2Id);
+  }
+
+  for (const [name, norm] of [
+    [player1, norm1],
+    [player2, norm2],
+  ]) {
+    if (usedPlayers.has(norm)) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Epic name "${name}" is already registered on another team`,
+      };
+    }
+  }
+
   if (member1.id === member2.id) {
     return {
       ok: false,
@@ -163,31 +161,25 @@ export function validateDiscordMembers(member1, member2, existingTeams) {
     };
   }
 
-  const usedDiscordIds = new Set();
-  for (const team of existingTeams) {
-    if (team.discord1Id) usedDiscordIds.add(team.discord1Id);
-    if (team.discord2Id) usedDiscordIds.add(team.discord2Id);
-  }
-
-  if (usedDiscordIds.has(member1.id)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Discord user "${member1.username}" is already registered on another team`,
-    };
-  }
-  if (usedDiscordIds.has(member2.id)) {
-    return {
-      ok: false,
-      status: 400,
-      error: `Discord user "${member2.username}" is already registered on another team`,
-    };
+  for (const member of [member1, member2]) {
+    if (usedDiscordIds.has(member.id)) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Discord user "${member.username}" is already registered on another team`,
+      };
+    }
   }
 
   return { ok: true };
 }
 
-export function validateGameResults(game, body, existingTeamIds) {
+export function validateGameResults(rawGame, body, existingTeamIds) {
+  const game =
+    typeof rawGame === 'string' && /^\d+$/.test(rawGame)
+      ? Number(rawGame)
+      : rawGame;
+
   if (!Number.isInteger(game) || game < 1 || game > RULES.games) {
     return {
       ok: false,
@@ -217,10 +209,14 @@ export function validateGameResults(game, body, existingTeamIds) {
     }
     seenTeams.add(teamId);
 
-    if (!Number.isInteger(placement) || placement < 1 || placement > 100) {
+    if (
+      !Number.isInteger(placement) ||
+      placement < LIMITS.placementMin ||
+      placement > LIMITS.placementMax
+    ) {
       return {
         ok: false,
-        error: `Row ${i + 1}: placement must be an integer between 1 and 100`,
+        error: `Row ${i + 1}: placement must be an integer between ${LIMITS.placementMin} and ${LIMITS.placementMax}`,
       };
     }
     if (seenPlacements.has(placement)) {
@@ -241,5 +237,5 @@ export function validateGameResults(game, body, existingTeamIds) {
     results.push({ teamId, placement, kills });
   }
 
-  return { ok: true, results };
+  return { ok: true, game, results };
 }
