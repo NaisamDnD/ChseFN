@@ -178,7 +178,7 @@ export function createDiscord({
         'payload_json',
         JSON.stringify({
           content,
-          allowed_mentions: { parse: [] },
+          allowed_mentions: { parse: ['users'] },
         })
       );
       form.append('files[0]', new Blob([image], { type: 'image/png' }), filename);

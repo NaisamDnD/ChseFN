@@ -1079,7 +1079,7 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
       assert.equal(postedMessages[0].kind, 'multipart');
       assert.deepEqual(postedMessages[0].payload, {
         content: `📊 Standings after Game 1 of 6 — full table: ${PUBLIC_SITE_URL}/#standings`,
-        allowed_mentions: { parse: [] },
+        allowed_mentions: { parse: ['users'] },
       });
       assert.equal(postedMessages[0].file.name, 'standings-game-1.png');
       assert.equal(postedMessages[0].file.type, 'image/png');
@@ -1126,6 +1126,20 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
       // Verify all three games were persisted in D1 despite failures on games 2 & 3
       const lb = await (await testWorker.fetch(apiRequest('/api/leaderboard'), env)).json();
       assert.equal(lb.leaderboard[0].games.length, 3);
+
+      // 4. Final game announces the leader as champion and pings both players
+      discordPostFail = false;
+      await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: { results: [{ teamId: team.id, placement: 1, kills: 4 }] },
+        }),
+        env
+      );
+      const finalPost = postedMessages.at(-1).payload.content;
+      assert.match(finalPost, /Board Team win the Kaani Cup!.*<@801> and <@802>/);
+      assert.match(finalPost, /2 Victory Royales/);
     });
   } finally {
     d1.close();

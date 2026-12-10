@@ -162,18 +162,35 @@ function formatLobbyMessage({ roleId, game, code, startUnix }) {
   );
 }
 
-function formatStandingsCaption(game, siteUrl) {
+function formatStandingsCaption(game, siteUrl, champion) {
   const base = String(siteUrl).replace(/\/+$/, '');
-  return `📊 Standings after Game ${game} of ${RULES.games} — full table: ${base}/#standings`;
+  const table = `full table: ${base}/#standings`;
+  if (!champion) {
+    return `📊 Standings after Game ${game} of ${RULES.games} — ${table}`;
+  }
+  const { row, team } = champion;
+  return (
+    `🏆 **${row.name} win the Kaani Cup!** Congratulations <@${team.discord1Id}> and <@${team.discord2Id}>
+` +
+    `${row.points} points · ${row.wins} Victory Royale${row.wins === 1 ? '' : 's'} · ${row.kills} eliminations
+` +
+    `📊 Final standings — ${table}`
+  );
 }
 
-async function postStandingsScreenshot(env, game, captureStandings) {
+async function findChampion(db) {
+  const teams = await db.listTeams();
+  const [row] = leaderboard(teams, await db.listResults());
+  return row ? { row, team: teams.find((t) => t.id === row.teamId) } : null;
+}
+
+async function postStandingsScreenshot(env, game, champion, captureStandings) {
   // Game results are already saved in D1; report screenshot/Discord failures without failing the save.
   try {
     const image = await captureStandings(env.BROWSER, env.PUBLIC_SITE_URL);
     const discord = createDiscordClient(env);
     await discord.postImage(env.DISCORD_LEADERBOARD_CHANNEL_ID, {
-      content: formatStandingsCaption(game, env.PUBLIC_SITE_URL),
+      content: formatStandingsCaption(game, env.PUBLIC_SITE_URL, champion),
       filename: `standings-game-${game}.png`,
       image,
     });
@@ -551,7 +568,8 @@ async function handleApiRequest(request, env, url, captureStandings) {
     }
 
     await db.replaceGameResults(game, check.results);
-    const standings = await postStandingsScreenshot(env, game, captureStandings);
+    const champion = game === RULES.games ? await findChampion(db) : null;
+    const standings = await postStandingsScreenshot(env, game, champion, captureStandings);
     return jsonResponse(200, {
       ok: true,
       game,
