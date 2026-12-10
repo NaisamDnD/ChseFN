@@ -102,6 +102,29 @@ export function createDb(d1) {
       await d1.batch(statements);
     },
 
+    async replaceScheduledPosts(posts) {
+      await d1.batch([
+        d1.prepare('DELETE FROM scheduled_posts'),
+        ...posts.map((post) =>
+          d1
+            .prepare('INSERT INTO scheduled_posts (channel_id, send_at, content) VALUES (?, ?, ?)')
+            .bind(post.channelId, post.sendAt, post.content)
+        ),
+      ]);
+    },
+
+    // Deleting and returning in one statement means overlapping cron runs never send a post twice.
+    async takeDuePosts(nowUnix) {
+      const { results } = await d1
+        .prepare(
+          `DELETE FROM scheduled_posts WHERE send_at <= ?
+           RETURNING channel_id AS channelId, send_at AS sendAt, content`
+        )
+        .bind(nowUnix)
+        .all();
+      return results.sort((a, b) => a.sendAt - b.sendAt);
+    },
+
     async listResults() {
       const { results } = await d1
         .prepare(

@@ -1067,6 +1067,43 @@ test('POST /api/admin/lobby requires auth, validates input, posts role-ping coun
   }
 });
 
+test('lobby reminders go out once when due, and a re-sent code replaces them', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  const { stubFetch, postedMessages } = createDiscordFetchStub({});
+  const realNow = Date.now;
+  const postLobby = (game) =>
+    worker.fetch(
+      apiRequest('/api/admin/lobby', { method: 'POST', token: 'test-admin-secret', body: { game, code: `KAANI-${game}` } }),
+      env
+    );
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      await postLobby(1);
+      const { startUnix } = await (await postLobby(2)).json();
+      postedMessages.length = 0;
+
+      Date.now = () => (startUnix - 5 * 60) * 1000;
+      await worker.scheduled({ cron: '* * * * *' }, env);
+      assert.deepEqual(postedMessages.map((m) => m.payload.content.match(/\*\*(.+?)\*\*/)[1]), ['5 minutes left']);
+
+      Date.now = () => (startUnix + 30) * 1000;
+      await worker.scheduled({ cron: '* * * * *' }, env);
+      await worker.scheduled({ cron: '* * * * *' }, env);
+      const contents = postedMessages.map((m) => m.payload.content);
+      assert.equal(contents.length, 3);
+      assert.match(contents[1], /1 minute left.*Game 2/);
+      assert.match(contents[2], /Game 2 of 6 is live/);
+      assert.ok(contents.every((c) => c.startsWith(`<@&${ROLE_ID}>`) && !/Game 1\b/.test(c)));
+      assert.ok(postedMessages.every((m) => m.channelId === LOBBY_CHANNEL_ID));
+    });
+  } finally {
+    Date.now = realNow;
+    d1.close();
+  }
+});
+
 test('PUT /api/admin/games/:n posts standings PNG with role ping to #leaderboard, and still saves when screenshot or Discord fails', async () => {
   const d1 = createFakeD1();
   const fakeBrowser = { kind: 'fake-browser-binding' };
@@ -1638,7 +1675,7 @@ test('scheduled run renames the member count channel to the current member count
   };
 
   await withStubbedFetch(stubFetch, () =>
-    worker.scheduled({}, { ...makeEnv(createFakeD1()), DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel' })
+    worker.scheduled({ cron: '*/10 * * * *' }, { ...makeEnv(createFakeD1()), DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel' })
   );
 
   const rename = calls.find((c) => c.method === 'PATCH');

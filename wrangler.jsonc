@@ -17,8 +17,9 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Discord allows 2 channel renames per 10 minutes, so the member count refreshes every 10.
-  "triggers": { "crons": ["*/10 * * * *"] },
+  // Every minute: send due lobby reminders. Every 10: also refresh the member count
+  // (Discord allows 2 channel renames per 10 minutes). The worker matches the second string.
+  "triggers": { "crons": ["* * * * *", "*/10 * * * *"] },
   "browser": {
     "binding": "BROWSER"
   },

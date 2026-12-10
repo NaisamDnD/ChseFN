@@ -26,6 +26,8 @@ const MAX_BODY_BYTES = 16 * 1024;
 const MAX_INTERACTION_BYTES = 256 * 1024;
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const LOBBY_COUNTDOWN_SECONDS = 10 * 60;
+// Must match the slower trigger in wrangler.jsonc; Discord allows 2 channel renames per 10 minutes.
+const MEMBER_COUNT_CRON = '*/10 * * * *';
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -177,6 +179,14 @@ function formatLobbyMessage({ roleId, game, code, startUnix }) {
     `Matchmaking code: \`${code}\`\n` +
     `Queue up now. The match starts as soon as all teams are in the queue, and at the latest <t:${startUnix}:t> (<t:${startUnix}:R>).`
   );
+}
+
+function lobbyFollowUps({ roleId, game, startUnix }) {
+  return [
+    { sendAt: startUnix - 5 * 60, content: `<@&${roleId}> ⏰ **5 minutes left** to queue for Game ${game} — closes <t:${startUnix}:R>.` },
+    { sendAt: startUnix - 60, content: `<@&${roleId}> ⚠️ **1 minute left** — get in the Game ${game} queue now! Closes <t:${startUnix}:R>.` },
+    { sendAt: startUnix, content: `<@&${roleId}> 🔴 **Game ${game} of ${RULES.games} is live — good luck!**` },
+  ];
 }
 
 function formatStandingsCaption(roleId, game, siteUrl) {
@@ -706,6 +716,14 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       );
     }
 
+    // A re-sent code replaces the previous lobby's pending reminders.
+    await db.replaceScheduledPosts(
+      lobbyFollowUps({ roleId: env.DISCORD_PARTICIPANT_ROLE_ID, game, startUnix }).map((post) => ({
+        ...post,
+        channelId: env.DISCORD_LOBBY_CHANNEL_ID,
+      }))
+    );
+
     return jsonResponse(200, { ok: true, game, code, startUnix });
   }
 
@@ -879,8 +897,14 @@ export function createWorker({ captureScreenshots = captureGameScreenshots } = {
 
     async scheduled(event, env) {
       const discord = createDiscordClient(env);
-      const count = await discord.getMemberCount();
-      await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `Members: ${count}`);
+      const due = await createDb(env.DB).takeDuePosts(Math.floor(Date.now() / 1000));
+      for (const post of due) {
+        await discord.postMessage(post.channelId, { content: post.content });
+      }
+      if (event.cron === MEMBER_COUNT_CRON) {
+        const count = await discord.getMemberCount();
+        await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `Members: ${count}`);
+      }
     },
   };
 }
