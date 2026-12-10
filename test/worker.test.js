@@ -17,6 +17,7 @@ const GUILD_ID = '1566742218893566064';
 const ROLE_ID = '777888999';
 const LOBBY_CHANNEL_ID = '1580182048927252582';
 const LEADERBOARD_CHANNEL_ID = '1580181998066995272';
+const ANNOUNCEMENTS_CHANNEL_ID = '1580181992064942200';
 const PUBLIC_SITE_URL = 'https://kaanifn.pages.dev';
 
 function makeEnv(d1, adminPassword = 'test-admin-secret') {
@@ -28,6 +29,7 @@ function makeEnv(d1, adminPassword = 'test-admin-secret') {
     DISCORD_PARTICIPANT_ROLE_ID: ROLE_ID,
     DISCORD_LOBBY_CHANNEL_ID: LOBBY_CHANNEL_ID,
     DISCORD_LEADERBOARD_CHANNEL_ID: LEADERBOARD_CHANNEL_ID,
+    DISCORD_ANNOUNCEMENTS_CHANNEL_ID: ANNOUNCEMENTS_CHANNEL_ID,
     PUBLIC_SITE_URL,
     FORTNITE_API_KEY: 'test-fortnite-key',
   };
@@ -52,17 +54,67 @@ function createDiscordFetchStub({
   onPostMessage,
   epicAccounts,
   onEpicLookup,
+  outfits,
+  onOutfitLookup,
 } = {}) {
   const addedRoles = [];
   const removedRoles = [];
   const postedMessages = [];
   const epicCalls = [];
+  const outfitCalls = [];
 
   const stubFetch = async (url, init = {}) => {
     const parsed = new URL(url);
 
     if (parsed.hostname === 'fortnite-api.com') {
       assert.equal(init.method, 'GET');
+
+      if (parsed.pathname === '/v2/cosmetics/br/search') {
+        assert.equal(parsed.searchParams.get('type'), 'outfit');
+        assert.equal(parsed.searchParams.get('matchMethod'), 'full');
+        const name = parsed.searchParams.get('name') || '';
+        outfitCalls.push(name);
+
+        if (onOutfitLookup) {
+          const custom = await onOutfitLookup(name);
+          if (custom) return custom;
+        }
+
+        if (outfits) {
+          const match = outfits.find((o) => o.name.toLowerCase() === name.toLowerCase());
+          if (!match) {
+            return new Response(JSON.stringify({ status: 404, error: 'not found' }), {
+              status: 404,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          return new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                name: match.name,
+                images: {
+                  ...(match.featured ? { featured: match.featured } : {}),
+                  ...(match.icon ? { icon: match.icon } : {}),
+                },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            data: {
+              name,
+              images: { featured: `https://fortnite-api.com/images/${encodeURIComponent(name)}.png` },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       assert.equal(init.headers?.Authorization, 'test-fortnite-key');
       assert.equal(parsed.pathname, '/v2/stats/br/v2');
       assert.equal(parsed.searchParams.get('timeWindow'), 'lifetime');
@@ -199,7 +251,7 @@ function createDiscordFetchStub({
     throw new Error(`Unexpected fetch call: ${init.method} ${url}`);
   };
 
-  return { stubFetch, addedRoles, removedRoles, postedMessages, epicCalls };
+  return { stubFetch, addedRoles, removedRoles, postedMessages, epicCalls, outfitCalls };
 }
 
 async function withStubbedFetch(stubFetch, fn) {
@@ -1005,7 +1057,7 @@ test('POST /api/admin/lobby requires auth, validates input, posts role-ping coun
   }
 });
 
-test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screenshot succeeds, and still saves when screenshot or Discord fails', async () => {
+test('PUT /api/admin/games/:n posts standings PNG with role ping to #leaderboard, and still saves when screenshot or Discord fails', async () => {
   const d1 = createFakeD1();
   const fakeBrowser = { kind: 'fake-browser-binding' };
   const env = { ...makeEnv(d1), BROWSER: fakeBrowser };
@@ -1015,10 +1067,10 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
   let discordPostFail = false;
 
   const testWorker = createWorker({
-    captureStandings: async (browserBinding, siteUrl) => {
-      captureCalls.push({ browserBinding, siteUrl });
+    captureScreenshots: async (browserBinding, siteUrl, opts = {}) => {
+      captureCalls.push({ browserBinding, siteUrl, winnerCardHtml: opts.winnerCardHtml ?? null });
       if (captureError) throw captureError;
-      return fakePng;
+      return { standings: fakePng, winnerCard: null };
     },
   });
 
@@ -1053,7 +1105,7 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
       assert.equal(reg.status, 201);
       const { team } = await reg.json();
 
-      // 1. Happy path: saves game and posts PNG to #leaderboard
+      // 1. Happy path: saves game and posts PNG to #leaderboard with Participant role ping
       const okRes = await testWorker.fetch(
         apiRequest('/api/admin/games/1', {
           method: 'PUT',
@@ -1073,13 +1125,14 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
       assert.equal(captureCalls.length, 1);
       assert.equal(captureCalls[0].browserBinding, fakeBrowser);
       assert.equal(captureCalls[0].siteUrl, PUBLIC_SITE_URL);
+      assert.equal(captureCalls[0].winnerCardHtml, null);
 
       assert.equal(postedMessages.length, 1);
       assert.equal(postedMessages[0].channelId, LEADERBOARD_CHANNEL_ID);
       assert.equal(postedMessages[0].kind, 'multipart');
       assert.deepEqual(postedMessages[0].payload, {
-        content: `📊 Standings after Game 1 of 6 — full table: ${PUBLIC_SITE_URL}/#standings`,
-        allowed_mentions: { parse: ['users'] },
+        content: `<@&${ROLE_ID}> 📊 Standings after Game 1 of 6 — full table: ${PUBLIC_SITE_URL}/#standings`,
+        allowed_mentions: { parse: ['users'], roles: [ROLE_ID] },
       });
       assert.equal(postedMessages[0].file.name, 'standings-game-1.png');
       assert.equal(postedMessages[0].file.type, 'image/png');
@@ -1126,20 +1179,347 @@ test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screensho
       // Verify all three games were persisted in D1 despite failures on games 2 & 3
       const lb = await (await testWorker.fetch(apiRequest('/api/leaderboard'), env)).json();
       assert.equal(lb.leaderboard[0].games.length, 3);
+    });
+  } finally {
+    d1.close();
+  }
+});
 
-      // 4. Final game announces the leader as champion and pings both players
-      discordPostFail = false;
-      await testWorker.fetch(
+test('PUT /api/admin/games/6 validates winnerSkins, verifies outfits before saving, and posts both standings and winner announcement via one capture call', async () => {
+  const d1 = createFakeD1();
+  const fakeBrowser = { kind: 'fake-browser-binding' };
+  const env = { ...makeEnv(d1), BROWSER: fakeBrowser };
+  const standingsPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 1, 1]);
+  const winnerCardPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 2, 2, 2]);
+  const captureCalls = [];
+  let captureError = null;
+  let failChannelId = null;
+  let outfitError = false;
+
+  const testWorker = createWorker({
+    captureScreenshots: async (browserBinding, siteUrl, opts = {}) => {
+      captureCalls.push({ browserBinding, siteUrl, winnerCardHtml: opts.winnerCardHtml ?? null });
+      if (captureError) throw captureError;
+      return {
+        standings: standingsPng,
+        winnerCard: opts.winnerCardHtml ? winnerCardPng : null,
+      };
+    },
+  });
+
+  const { stubFetch, postedMessages, outfitCalls } = createDiscordFetchStub({
+    members: [
+      { id: '901', username: 'reef_p1' },
+      { id: '902', username: 'reef_p2' },
+      { id: '903', username: 'slayer_p1' },
+      { id: '904', username: 'slayer_p2' },
+      { id: '905', username: 'wave_p1' },
+      { id: '906', username: 'wave_p2' },
+      { id: '907', username: 'bench_p1' },
+      { id: '908', username: 'bench_p2' },
+    ],
+    outfits: [
+      { name: 'Peely', featured: 'https://fortnite-api.com/images/peely.png' },
+      { name: 'Jonesy The First', icon: 'https://fortnite-api.com/images/jonesy-icon.png' },
+    ],
+    onOutfitLookup: () => {
+      if (outfitError) {
+        return new Response('Cosmetics outage', { status: 500 });
+      }
+      return null;
+    },
+    onPostMessage: (channelId) => {
+      if (failChannelId && channelId === failChannelId) {
+        return new Response('Channel post error', { status: 500 });
+      }
+      return null;
+    },
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const regTeam = async (teamName, p1, p2, d1u, d2u) => {
+        const res = await testWorker.fetch(
+          apiRequest('/api/register', {
+            method: 'POST',
+            body: { teamName, player1: p1, player2: p2, discord1: d1u, discord2: d2u },
+          }),
+          env
+        );
+        assert.equal(res.status, 201);
+        return (await res.json()).team;
+      };
+
+      const t1 = await regTeam('Reef Raiders', 'ReefOne', 'ReefTwo', 'reef_p1', 'reef_p2');
+      const t2 = await regTeam('Frag Squad', 'FragOne', 'FragTwo', 'slayer_p1', 'slayer_p2');
+      const t3 = await regTeam('Wave Runners', 'WaveOne', 'WaveTwo', 'wave_p1', 'wave_p2');
+      // 4th team registered but plays 0 games -> should not count toward teamsWithResults
+      await regTeam('No Show Duo', 'BenchOne', 'BenchTwo', 'bench_p1', 'bench_p2');
+
+      // 1. Missing winnerSkins on final game -> 400 and nothing saved
+      const missingSkinsRes = await testWorker.fetch(
         apiRequest('/api/admin/games/6', {
           method: 'PUT',
           token: 'test-admin-secret',
-          body: { results: [{ teamId: team.id, placement: 1, kills: 4 }] },
+          body: { results: [{ teamId: t1.id, placement: 1, kills: 4 }] },
         }),
         env
       );
-      const finalPost = postedMessages.at(-1).payload.content;
-      assert.match(finalPost, /Board Team win the Kaani Cup!.*<@801> and <@802>/);
-      assert.match(finalPost, /2 Victory Royales/);
+      assert.equal(missingSkinsRes.status, 400);
+      assert.equal(captureCalls.length, 0);
+      assert.equal(postedMessages.length, 0);
+      let adminData = await (
+        await testWorker.fetch(apiRequest('/api/admin/teams', { token: 'test-admin-secret' }), env)
+      ).json();
+      assert.equal(adminData.results.length, 0);
+
+      // 2. Unknown skin -> 400 `Skin "X" not found` and nothing saved
+      const unknownSkinRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: t1.id, placement: 1, kills: 4 }],
+            winnerSkins: ['Peely', 'FakeOutfit999'],
+          },
+        }),
+        env
+      );
+      assert.equal(unknownSkinRes.status, 400);
+      assert.deepEqual(await unknownSkinRes.json(), {
+        error: 'Skin "FakeOutfit999" not found',
+      });
+      assert.equal(captureCalls.length, 0);
+      assert.equal(postedMessages.length, 0);
+      adminData = await (
+        await testWorker.fetch(apiRequest('/api/admin/teams', { token: 'test-admin-secret' }), env)
+      ).json();
+      assert.equal(adminData.results.length, 0);
+
+      // 3. Cosmetic API 500 -> 503 and nothing saved
+      outfitError = true;
+      const errSkinRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: t1.id, placement: 1, kills: 4 }],
+            winnerSkins: ['Peely', 'Jonesy The First'],
+          },
+        }),
+        env
+      );
+      assert.equal(errSkinRes.status, 503);
+      outfitError = false;
+      adminData = await (
+        await testWorker.fetch(apiRequest('/api/admin/teams', { token: 'test-admin-secret' }), env)
+      ).json();
+      assert.equal(adminData.results.length, 0);
+
+      // 4. Happy path on final game:
+      // t1: 1st (25) + 5 kills (10) = 35 pts, 1 win, 5 kills
+      // t2: 2nd (20) + 6 kills (12) = 32 pts, 0 wins, 6 kills (most eliminations!)
+      // t3: 3rd (16) + 1 kill (2) = 18 pts, 0 wins, 1 kill
+      const okFinalRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [
+              { teamId: t1.id, placement: 1, kills: 5 },
+              { teamId: t2.id, placement: 2, kills: 6 },
+              { teamId: t3.id, placement: 3, kills: 1 },
+            ],
+            winnerSkins: ['peely', 'jonesy the first'],
+          },
+        }),
+        env
+      );
+      assert.equal(okFinalRes.status, 200);
+      assert.deepEqual(await okFinalRes.json(), {
+        ok: true,
+        game: 6,
+        saved: 3,
+        standingsPosted: true,
+        announcementPosted: true,
+      });
+
+      // Single browser capture call used for both screenshots
+      assert.equal(captureCalls.length, 1);
+      assert.ok(captureCalls[0].winnerCardHtml);
+      assert.ok(captureCalls[0].winnerCardHtml.includes('Reef Raiders'));
+      assert.ok(captureCalls[0].winnerCardHtml.includes('ReefOne'));
+      assert.ok(captureCalls[0].winnerCardHtml.includes('ReefTwo'));
+      assert.ok(captureCalls[0].winnerCardHtml.includes('https://fortnite-api.com/images/peely.png'));
+      assert.ok(
+        captureCalls[0].winnerCardHtml.includes('https://fortnite-api.com/images/jonesy-icon.png')
+      );
+
+      // Two Discord posts: #leaderboard (per-game caption, no champion text) + #announcements (winner card + summary)
+      assert.equal(postedMessages.length, 2);
+      const lbPost = postedMessages[0];
+      assert.equal(lbPost.channelId, LEADERBOARD_CHANNEL_ID);
+      assert.deepEqual(lbPost.payload, {
+        content: `<@&${ROLE_ID}> 📊 Standings after Game 6 of 6 — full table: ${PUBLIC_SITE_URL}/#standings`,
+        allowed_mentions: { parse: ['users'], roles: [ROLE_ID] },
+      });
+      assert.equal(lbPost.file.name, 'standings-game-6.png');
+      assert.deepEqual(lbPost.file.bytes, standingsPng);
+
+      const annPost = postedMessages[1];
+      assert.equal(annPost.channelId, ANNOUNCEMENTS_CHANNEL_ID);
+      assert.equal(annPost.kind, 'multipart');
+      assert.deepEqual(annPost.payload.allowed_mentions, {
+        parse: ['users'],
+        roles: [ROLE_ID],
+      });
+      assert.equal(annPost.payload.content, [
+        `<@&${ROLE_ID}> 🏆 **The Kaani Cup is over — thank you all for playing!**`,
+        'Huge thanks to all 3 duos who dropped in for 6 games of Reload. You made it a great night.',
+        '',
+        '👑 **Champions: Reef Raiders** — <@901> & <@902> · 35 pts, 1 Victory Royale, 5 eliminations',
+        '🥈 Frag Squad — 32 pts',
+        '🥉 Wave Runners — 18 pts',
+        '🎯 Most eliminations: Frag Squad (6)',
+        '',
+        `Full results: ${PUBLIC_SITE_URL}/#standings`,
+        'See you at the next Kaani Cup! 🎮',
+      ].join('\n'));
+      assert.equal(annPost.file.name, 'kaani-cup-winner.png');
+      assert.equal(annPost.file.type, 'image/png');
+      assert.deepEqual(annPost.file.bytes, winnerCardPng);
+      assert.ok(outfitCalls.includes('peely'));
+
+      // 5. Partial Discord failure: #leaderboard fails, #announcements still posts (200)
+      failChannelId = LEADERBOARD_CHANNEL_ID;
+      const lbFailFinalRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: t1.id, placement: 1, kills: 5 }],
+            winnerSkins: ['Peely', 'Jonesy The First'],
+          },
+        }),
+        env
+      );
+      assert.equal(lbFailFinalRes.status, 200);
+      const lbFailFinalBody = await lbFailFinalRes.json();
+      assert.equal(lbFailFinalBody.standingsPosted, false);
+      assert.match(lbFailFinalBody.standingsError, /500/);
+      assert.equal(lbFailFinalBody.announcementPosted, true);
+      assert.equal('announcementError' in lbFailFinalBody, false);
+
+      // 6. Partial Discord failure: #announcements fails, #leaderboard still posts (200)
+      failChannelId = ANNOUNCEMENTS_CHANNEL_ID;
+      const annFailFinalRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: t1.id, placement: 1, kills: 5 }],
+            winnerSkins: ['Peely', 'Jonesy The First'],
+          },
+        }),
+        env
+      );
+      assert.equal(annFailFinalRes.status, 200);
+      const annFailFinalBody = await annFailFinalRes.json();
+      assert.equal(annFailFinalBody.standingsPosted, true);
+      assert.equal(annFailFinalBody.announcementPosted, false);
+      assert.match(annFailFinalBody.announcementError, /500/);
+
+      // 7. Capture failure on final game reports both failures without failing the save
+      failChannelId = null;
+      captureError = new Error('Browser crashed');
+      const capFailFinalRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: t1.id, placement: 1, kills: 5 }],
+            winnerSkins: ['Peely', 'Jonesy The First'],
+          },
+        }),
+        env
+      );
+      assert.equal(capFailFinalRes.status, 200);
+      assert.deepEqual(await capFailFinalRes.json(), {
+        ok: true,
+        game: 6,
+        saved: 1,
+        standingsPosted: false,
+        standingsError: 'Browser crashed',
+        announcementPosted: false,
+        announcementError: 'Browser crashed',
+      });
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('PUT /api/admin/games/6 skips 2nd/3rd lines when only one team exists and pluralizes Victory Royales', async () => {
+  const d1 = createFakeD1();
+  const env = { ...makeEnv(d1), BROWSER: { kind: 'fake' } };
+  const fakePng = new Uint8Array([1, 2, 3]);
+  const testWorker = createWorker({
+    captureScreenshots: async (_b, _u, opts = {}) => ({
+      standings: fakePng,
+      winnerCard: opts.winnerCardHtml ? fakePng : null,
+    }),
+  });
+  const { stubFetch, postedMessages } = createDiscordFetchStub({
+    members: [
+      { id: '951', username: 'solo_p1' },
+      { id: '952', username: 'solo_p2' },
+    ],
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const reg = await testWorker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Lone Champs',
+            player1: 'SoloOne',
+            player2: 'SoloTwo',
+            discord1: 'solo_p1',
+            discord2: 'solo_p2',
+          },
+        }),
+        env
+      );
+      const { team } = await reg.json();
+
+      // Save Game 1 win + Game 6 win => 2 Victory Royales
+      await testWorker.fetch(
+        apiRequest('/api/admin/games/1', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: { results: [{ teamId: team.id, placement: 1, kills: 3 }] },
+        }),
+        env
+      );
+      const finalRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/6', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: {
+            results: [{ teamId: team.id, placement: 1, kills: 4 }],
+            winnerSkins: ['Peely', 'Aura'],
+          },
+        }),
+        env
+      );
+      assert.equal(finalRes.status, 200);
+
+      const annPost = postedMessages.at(-1);
+      assert.equal(annPost.channelId, ANNOUNCEMENTS_CHANNEL_ID);
+      assert.doesNotMatch(annPost.payload.content, /🥈/);
+      assert.doesNotMatch(annPost.payload.content, /🥉/);
+      assert.match(annPost.payload.content, /2 Victory Royales, 7 eliminations/);
     });
   } finally {
     d1.close();

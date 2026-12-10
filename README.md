@@ -33,11 +33,12 @@ npm test
 | `DISCORD_BOT_TOKEN` | Yes | Secret Discord bot token used to verify server membership on registration and assign/remove the Participant role. Set in `.dev.vars` locally and via `npx wrangler secret put DISCORD_BOT_TOKEN` for production. |
 | `FORTNITE_API_KEY` | Yes | Secret [fortnite-api.com](https://fortnite-api.com) API key used to look up and verify Epic Games display names (`GET /api/epic-lookup` and `POST /api/register`). Set in `.dev.vars` locally and via `npx wrangler secret put FORTNITE_API_KEY` for production. |
 | `DISCORD_GUILD_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the tournament Discord server ID. |
-| `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration, removed when a team is deleted, and pinged in `#lobby-codes`. |
+| `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration, removed when a team is deleted, and pinged in `#lobby-codes`, `#leaderboard`, and `#announcements`. |
 | `DISCORD_LOBBY_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#lobby-codes` channel ID where custom matchmaking codes are posted. |
 | `DISCORD_LEADERBOARD_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#leaderboard` channel ID where standings screenshots are posted after each saved game. |
+| `DISCORD_ANNOUNCEMENTS_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#announcements` channel ID where the final champion summary and winner card image are posted after the final game. |
 | `PUBLIC_SITE_URL` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the public site URL (`https://kaanifn.pages.dev`) rendered for leaderboard screenshots and linked in captions. |
-| `BROWSER` (Browser Rendering binding) | Yes | Cloudflare Browser Rendering binding configured in `wrangler.jsonc` (`browser`) used via `@cloudflare/puppeteer` to capture `#standings` screenshots. |
+| `BROWSER` (Browser Rendering binding) | Yes | Cloudflare Browser Rendering binding configured in `wrangler.jsonc` (`browser`) used via `@cloudflare/puppeteer` to capture `#standings` and final winner card screenshots. |
 | `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |
 | `ASSETS` | Yes | Cloudflare Workers static assets binding serving `./public`. |
 
@@ -92,5 +93,5 @@ cd pages-proxy && npx wrangler pages deploy --branch main
 4. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.
 5. **Import, review, and save:** Open `/admin`, select the game (1–6), and upload the FNPR `.html` file.
    - Player names are matched automatically (including Unicode/Cyrillic look-alikes), bot-only teams are dropped, and any unmatched rows or missing registered teams are highlighted for review.
-   - Fix any unmatched team dropdowns or missing placements, then click **Save Game**. The live leaderboard at `/` updates automatically, and the Worker captures a screenshot of `#standings` via Browser Rendering and posts it to `#leaderboard` (if capturing or posting fails, the game save still succeeds and `/admin` shows the error).
+   - Fix any unmatched team dropdowns or missing placements (and on the final game, enter the winning duo's two Fortnite outfit names), then click **Save Game**. The live leaderboard at `/` updates automatically, and the Worker captures a screenshot of `#standings` via Browser Rendering and posts it to `#leaderboard` pinging `@Participant`; on the final game it also renders a winner card in the same browser session and posts the champion announcement to `#announcements` (if capturing or posting fails, the game save still succeeds and `/admin` shows the error).
 6. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual Entry** on `/admin` to fill the same table with all registered teams and enter placements and kills by hand.

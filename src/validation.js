@@ -6,6 +6,7 @@ const LOBBY_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
 export const EPIC_NAME_MIN = 3;
 export const EPIC_NAME_MAX = 16;
+export const WINNER_SKIN_MAX = 64;
 
 function cleanField(value) {
   return typeof value === 'string' ? value.trim() : null;
@@ -240,6 +241,27 @@ export function validateGameResults(game, body, existingTeamIds) {
     }
 
     results.push({ teamId, placement, kills });
+  }
+
+  if (game === RULES.games) {
+    if (!Array.isArray(body.winnerSkins) || body.winnerSkins.length !== 2) {
+      return {
+        ok: false,
+        error: 'Final game requires winnerSkins with 2 outfit names',
+      };
+    }
+    const winnerSkins = [];
+    for (let i = 0; i < 2; i += 1) {
+      const cleaned = cleanField(body.winnerSkins[i]);
+      if (!cleaned || cleaned.length > WINNER_SKIN_MAX) {
+        return {
+          ok: false,
+          error: `Winner skin ${i + 1} must be between 1 and ${WINNER_SKIN_MAX} characters`,
+        };
+      }
+      winnerSkins.push(cleaned);
+    }
+    return { ok: true, results, winnerSkins };
   }
 
   return { ok: true, results };

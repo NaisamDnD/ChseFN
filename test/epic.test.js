@@ -153,3 +153,103 @@ test('missing apiKey throws EpicError without calling fetch', async () => {
     (err) => err instanceof EpicError && err.status === 500
   );
 });
+
+test('findOutfit returns featured image (or icon fallback), handles 404, and works without apiKey', async () => {
+  const calls = [];
+  const epic = createEpic({
+    apiKey: 'fn-raw-api-key',
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      const name = new URL(url).searchParams.get('name');
+      if (name === 'Peely') {
+        return jsonRes(200, {
+          status: 200,
+          data: {
+            name: 'Peely',
+            images: {
+              featured: 'https://fortnite-api.com/images/peely-featured.png',
+              icon: 'https://fortnite-api.com/images/peely-icon.png',
+            },
+          },
+        });
+      }
+      if (name === 'IconOnly') {
+        return jsonRes(200, {
+          status: 200,
+          data: {
+            name: 'IconOnly',
+            images: {
+              icon: 'https://fortnite-api.com/images/icon-only.png',
+            },
+          },
+        });
+      }
+      return jsonRes(404, { status: 404, error: 'not found' });
+    },
+  });
+
+  const peely = await epic.findOutfit('  Peely  ');
+  assert.deepEqual(peely, {
+    name: 'Peely',
+    image: 'https://fortnite-api.com/images/peely-featured.png',
+  });
+  const parsed = new URL(calls[0].url);
+  assert.equal(parsed.origin + parsed.pathname, 'https://fortnite-api.com/v2/cosmetics/br/search');
+  assert.equal(parsed.searchParams.get('name'), 'Peely');
+  assert.equal(parsed.searchParams.get('type'), 'outfit');
+  assert.equal(parsed.searchParams.get('matchMethod'), 'full');
+  assert.equal(calls[0].init.headers.Authorization, 'fn-raw-api-key');
+
+  const iconOnly = await epic.findOutfit('IconOnly');
+  assert.deepEqual(iconOnly, {
+    name: 'IconOnly',
+    image: 'https://fortnite-api.com/images/icon-only.png',
+  });
+
+  assert.equal(await epic.findOutfit('MissingSkin'), null);
+
+  // Works without apiKey
+  const keylessHeaders = [];
+  const keylessEpic = createEpic({
+    fetch: async (_url, init) => {
+      keylessHeaders.push(init.headers);
+      return jsonRes(200, {
+        status: 200,
+        data: { name: 'Aura', images: { featured: 'https://fortnite-api.com/images/aura.png' } },
+      });
+    },
+  });
+  assert.deepEqual(await keylessEpic.findOutfit('Aura'), {
+    name: 'Aura',
+    image: 'https://fortnite-api.com/images/aura.png',
+  });
+  assert.equal('Authorization' in keylessHeaders[0], false);
+});
+
+test('findOutfit throws EpicError on API error, invalid payload, or network failure', async () => {
+  const errEpic = createEpic({
+    fetch: async () => new Response('Server error', { status: 500 }),
+  });
+  await assert.rejects(
+    () => errEpic.findOutfit('Peely'),
+    (err) => err instanceof EpicError && err.status === 500
+  );
+
+  const emptyImgEpic = createEpic({
+    fetch: async () => jsonRes(200, { status: 200, data: { name: 'Broken', images: {} } }),
+  });
+  await assert.rejects(
+    () => emptyImgEpic.findOutfit('Broken'),
+    (err) => err instanceof EpicError && err.status === 200
+  );
+
+  const netEpic = createEpic({
+    fetch: async () => {
+      throw new Error('offline');
+    },
+  });
+  await assert.rejects(
+    () => netEpic.findOutfit('Peely'),
+    (err) => err instanceof EpicError && err.status === 0
+  );
+});

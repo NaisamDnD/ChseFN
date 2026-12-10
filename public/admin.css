@@ -220,7 +220,8 @@
 .grid-12[hidden],
 .warn-banner[hidden],
 .missing-box[hidden],
-.lobby-confirm[hidden] {
+.lobby-confirm[hidden],
+.winner-skins-box[hidden] {
   display: none;
 }
 
@@ -714,6 +715,30 @@
 
 .lobby-confirm .actions-row {
   margin-top: 14px;
+}
+
+.winner-skins-box {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 2px;
+  background: rgba(6, 7, 11, 0.92);
+  border: 1.5px solid rgba(255, 210, 31, 0.55);
+  border-left: 4px solid var(--fn-yellow);
+}
+
+.winner-skins-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fn-yellow);
+}
+
+.winner-skins-hint {
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  color: var(--fn-ink-muted);
 }
 
 .status-msg.warn {

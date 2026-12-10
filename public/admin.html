@@ -322,6 +322,33 @@
               <div class="missing-list" id="missing-list"></div>
             </div>
 
+            <div class="winner-skins-box" id="winner-skins-box" hidden>
+              <p class="winner-skins-title">Final Game — Champion Outfits</p>
+              <p class="winner-skins-hint">Outfit names as in the Item Shop, e.g. Peely</p>
+              <div class="form-row">
+                <div class="field">
+                  <label for="winner-skin-1">Winner skin 1</label>
+                  <input
+                    id="winner-skin-1"
+                    type="text"
+                    maxlength="64"
+                    autocomplete="off"
+                    placeholder="e.g. Peely"
+                  >
+                </div>
+                <div class="field">
+                  <label for="winner-skin-2">Winner skin 2</label>
+                  <input
+                    id="winner-skin-2"
+                    type="text"
+                    maxlength="64"
+                    autocomplete="off"
+                    placeholder="e.g. Jonesy The First"
+                  >
+                </div>
+              </div>
+            </div>
+
             <div class="actions-row">
               <button type="button" class="fn-btn fn-btn-yellow" id="save-game-btn">
                 <span>Save Game</span>
@@ -416,6 +443,9 @@
     const missingBox = document.getElementById('missing-box');
     const missingTitle = document.getElementById('missing-title');
     const missingList = document.getElementById('missing-list');
+    const winnerSkinsBox = document.getElementById('winner-skins-box');
+    const winnerSkin1Input = document.getElementById('winner-skin-1');
+    const winnerSkin2Input = document.getElementById('winner-skin-2');
     const saveGameBtn = document.getElementById('save-game-btn');
     const addRowBtn = document.getElementById('add-row-btn');
     const gameStatus = document.getElementById('game-status');
@@ -556,6 +586,10 @@
       const count = savedResults.filter((r) => r.game === game).length;
       loadSavedBtn.hidden = count === 0;
       loadSavedBtn.replaceChildren(el('span', '', `Load Saved (${count})`));
+      const isFinal = game === totalGames;
+      winnerSkinsBox.hidden = !isFinal;
+      winnerSkin1Input.required = isFinal;
+      winnerSkin2Input.required = isFinal;
       renderGameStrip();
     }
 
@@ -852,6 +886,8 @@
       renderPreview();
       hideLobbyConfirm();
       lobbyCodeInput.value = '';
+      winnerSkin1Input.value = '';
+      winnerSkin2Input.value = '';
       setAuthenticated(false);
       setStatus(lobbyStatus, '');
       setStatus(gameStatus, '');
@@ -1057,17 +1093,67 @@
         return;
       }
 
+      const isFinal = game === totalGames;
+      const payload = { results };
+      if (isFinal) {
+        const skin1 = winnerSkin1Input.value.trim();
+        const skin2 = winnerSkin2Input.value.trim();
+        if (!skin1 || skin1.length > 64) {
+          setStatus(gameStatus, 'Enter Winner skin 1 (1–64 characters).', 'err');
+          winnerSkin1Input.focus();
+          return;
+        }
+        if (!skin2 || skin2.length > 64) {
+          setStatus(gameStatus, 'Enter Winner skin 2 (1–64 characters).', 'err');
+          winnerSkin2Input.focus();
+          return;
+        }
+        payload.winnerSkins = [skin1, skin2];
+      }
+
       saveGameBtn.disabled = true;
       const saveBtnLabel = saveGameBtn.querySelector('span');
-      if (saveBtnLabel) saveBtnLabel.textContent = 'Posting Standings…';
-      setStatus(gameStatus, `Saving Game ${game} and posting standings to #leaderboard…`);
+      if (saveBtnLabel) {
+        saveBtnLabel.textContent = isFinal ? 'Posting Results…' : 'Posting Standings…';
+      }
+      setStatus(
+        gameStatus,
+        isFinal
+          ? `Checking winner skins, saving Game ${game}, and posting to Discord…`
+          : `Saving Game ${game} and posting standings to #leaderboard…`
+      );
       try {
         const data = await api(`/api/admin/games/${game}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ results }),
+          body: JSON.stringify(payload),
         });
-        if (data.standingsPosted) {
+        if (typeof data.announcementPosted === 'boolean') {
+          if (data.standingsPosted && data.announcementPosted) {
+            setStatus(
+              gameStatus,
+              `Saved ${data.saved} team result(s) for Game ${data.game}. Standings posted to #leaderboard and champion announced in #announcements.`,
+              'ok'
+            );
+          } else {
+            const parts = [];
+            parts.push(
+              data.standingsPosted
+                ? '#leaderboard posted'
+                : `#leaderboard failed (${data.standingsError || 'unknown error'})`
+            );
+            parts.push(
+              data.announcementPosted
+                ? '#announcements posted'
+                : `#announcements failed (${data.announcementError || 'unknown error'})`
+            );
+            setStatus(
+              gameStatus,
+              `Saved ${data.saved} team result(s) for Game ${data.game} — ${parts.join('; ')}.`,
+              'warn'
+            );
+          }
+        } else if (data.standingsPosted) {
           setStatus(
             gameStatus,
             `Saved ${data.saved} team result(s) for Game ${data.game}. Standings posted to #leaderboard.`,

@@ -3,8 +3,9 @@ import { createDiscord } from './discord.js';
 import { createEpic } from './epic.js';
 import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
-import { captureStandingsScreenshot } from './screenshot.js';
+import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
+import { winnerCardHtml } from './winner-card.js';
 import {
   validateDiscordMembers,
   validateEpicName,
@@ -162,39 +163,95 @@ function formatLobbyMessage({ roleId, game, code, startUnix }) {
   );
 }
 
-function formatStandingsCaption(game, siteUrl, champion) {
+function formatStandingsCaption(roleId, game, siteUrl) {
   const base = String(siteUrl).replace(/\/+$/, '');
-  const table = `full table: ${base}/#standings`;
-  if (!champion) {
-    return `📊 Standings after Game ${game} of ${RULES.games} — ${table}`;
+  return `<@&${roleId}> 📊 Standings after Game ${game} of ${RULES.games} — full table: ${base}/#standings`;
+}
+
+function formatAnnouncementMessage({ roleId, rows, championTeam, siteUrl }) {
+  const base = String(siteUrl).replace(/\/+$/, '');
+  const teamsWithResults = rows.filter((r) => r.games.length > 0).length;
+  const first = rows[0];
+  let topKills = first;
+  for (const row of rows) {
+    if (row.kills > topKills.kills) {
+      topKills = row;
+    }
   }
-  const { row, team } = champion;
-  return (
-    `🏆 **${row.name} win the Kaani Cup!** Congratulations <@${team.discord1Id}> and <@${team.discord2Id}>
-` +
-    `${row.points} points · ${row.wins} Victory Royale${row.wins === 1 ? '' : 's'} · ${row.kills} eliminations
-` +
-    `📊 Final standings — ${table}`
+
+  const lines = [
+    `<@&${roleId}> 🏆 **The Kaani Cup is over — thank you all for playing!**`,
+    `Huge thanks to all ${teamsWithResults} duos who dropped in for ${RULES.games} games of Reload. You made it a great night.`,
+    '',
+    `👑 **Champions: ${first.name}** — <@${championTeam.discord1Id}> & <@${championTeam.discord2Id}> · ${first.points} pts, ${first.wins} Victory Royale${first.wins === 1 ? '' : 's'}, ${first.kills} eliminations`,
+  ];
+
+  if (rows[1]) {
+    lines.push(`🥈 ${rows[1].name} — ${rows[1].points} pts`);
+  }
+  if (rows[2]) {
+    lines.push(`🥉 ${rows[2].name} — ${rows[2].points} pts`);
+  }
+
+  lines.push(
+    `🎯 Most eliminations: ${topKills.name} (${topKills.kills})`,
+    '',
+    `Full results: ${base}/#standings`,
+    'See you at the next Kaani Cup! 🎮'
   );
+
+  return lines.join('\n');
 }
 
-async function findChampion(db) {
-  const teams = await db.listTeams();
-  const [row] = leaderboard(teams, await db.listResults());
-  return row ? { row, team: teams.find((t) => t.id === row.teamId) } : null;
+function errorMessage(err) {
+  return err instanceof Error && err.message ? err.message : 'Unknown error';
 }
 
-async function postStandingsScreenshot(env, game, champion, captureStandings) {
+async function postGameMedia(env, { game, finalContext, captureScreenshots }) {
   // Game results are already saved in D1; report screenshot/Discord failures without failing the save.
+  const cardHtml =
+    finalContext?.championRow && finalContext?.championTeam
+      ? winnerCardHtml({
+          teamName: finalContext.championRow.name,
+          players: finalContext.championRow.players,
+          skins: finalContext.winnerOutfits,
+          siteUrl: env.PUBLIC_SITE_URL,
+        })
+      : null;
+
+  let shots;
   try {
-    const image = await captureStandings(env.BROWSER, env.PUBLIC_SITE_URL);
-    const discord = createDiscordClient(env);
-    await discord.postImage(env.DISCORD_LEADERBOARD_CHANNEL_ID, {
-      content: formatStandingsCaption(game, env.PUBLIC_SITE_URL, champion),
-      filename: `standings-game-${game}.png`,
-      image,
+    shots = await captureScreenshots(env.BROWSER, env.PUBLIC_SITE_URL, {
+      winnerCardHtml: cardHtml,
     });
-    return { posted: true };
+  } catch (err) {
+    const message = errorMessage(err);
+    console.error('[worker] Failed to capture game screenshots:', {
+      game,
+      status: err?.status,
+      message: err?.message,
+      body: err?.body,
+    });
+    return {
+      standings: { posted: false, error: message },
+      announcement: finalContext ? { posted: false, error: message } : null,
+    };
+  }
+
+  const discord = createDiscordClient(env);
+
+  let standings;
+  try {
+    await discord.postImage(env.DISCORD_LEADERBOARD_CHANNEL_ID, {
+      content: formatStandingsCaption(
+        env.DISCORD_PARTICIPANT_ROLE_ID,
+        game,
+        env.PUBLIC_SITE_URL
+      ),
+      filename: `standings-game-${game}.png`,
+      image: shots.standings,
+    });
+    standings = { posted: true };
   } catch (err) {
     console.error('[worker] Failed to post standings screenshot:', {
       game,
@@ -202,25 +259,54 @@ async function postStandingsScreenshot(env, game, champion, captureStandings) {
       message: err?.message,
       body: err?.body,
     });
-    return {
-      posted: false,
-      error: err instanceof Error && err.message ? err.message : 'Unknown error',
-    };
+    standings = { posted: false, error: errorMessage(err) };
   }
+
+  let announcement = null;
+  if (finalContext) {
+    if (!finalContext.championRow || !finalContext.championTeam || !shots.winnerCard) {
+      announcement = { posted: false, error: 'No champion available to announce' };
+    } else {
+      try {
+        await discord.postImage(env.DISCORD_ANNOUNCEMENTS_CHANNEL_ID, {
+          content: formatAnnouncementMessage({
+            roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
+            rows: finalContext.rows,
+            championTeam: finalContext.championTeam,
+            siteUrl: env.PUBLIC_SITE_URL,
+          }),
+          filename: 'kaani-cup-winner.png',
+          image: shots.winnerCard,
+        });
+        announcement = { posted: true };
+      } catch (err) {
+        console.error('[worker] Failed to post champion announcement:', {
+          game,
+          status: err?.status,
+          message: err?.message,
+          body: err?.body,
+        });
+        announcement = { posted: false, error: errorMessage(err) };
+      }
+    }
+  }
+
+  return { standings, announcement };
 }
 
-function epicFailureResponse(err) {
+function epicFailureResponse(
+  err,
+  message = 'Could not check Epic accounts right now. Try again in a minute.'
+) {
   console.error('[worker] Epic API error:', {
     status: err?.status,
     message: err?.message,
     body: err?.body,
   });
-  return jsonResponse(503, {
-    error: 'Could not check Epic accounts right now. Try again in a minute.',
-  });
+  return jsonResponse(503, { error: message });
 }
 
-async function handleApiRequest(request, env, url, captureStandings) {
+async function handleApiRequest(request, env, url, captureScreenshots) {
   const db = createDb(env.DB);
   const { pathname } = url;
   const { method } = request;
@@ -561,35 +647,76 @@ async function handleApiRequest(request, env, url, captureStandings) {
       return jsonResponse(err.status || 400, { error: err.message });
     }
 
-    const existingTeamIds = new Set((await db.listTeams()).map((t) => t.id));
+    const teams = await db.listTeams();
+    const existingTeamIds = new Set(teams.map((t) => t.id));
     const check = validateGameResults(game, body, existingTeamIds);
     if (!check.ok) {
       return jsonResponse(400, { error: check.error });
     }
 
+    const isFinalGame = game === RULES.games;
+    let winnerOutfits = null;
+    if (isFinalGame) {
+      const epic = createEpicClient(env);
+      try {
+        winnerOutfits = await Promise.all(
+          check.winnerSkins.map((skin) => epic.findOutfit(skin))
+        );
+      } catch (err) {
+        return epicFailureResponse(
+          err,
+          'Could not look up Fortnite skins right now. Try again in a minute.'
+        );
+      }
+      const missing = check.winnerSkins.find((_, i) => !winnerOutfits[i]);
+      if (missing) {
+        return jsonResponse(400, { error: `Skin "${missing}" not found` });
+      }
+    }
+
     await db.replaceGameResults(game, check.results);
-    const champion = game === RULES.games ? await findChampion(db) : null;
-    const standings = await postStandingsScreenshot(env, game, champion, captureStandings);
+
+    let finalContext = null;
+    if (isFinalGame) {
+      const rows = leaderboard(teams, await db.listResults());
+      const championRow = rows[0] ?? null;
+      const championTeam = championRow
+        ? teams.find((t) => t.id === championRow.teamId) ?? null
+        : null;
+      finalContext = { rows, championRow, championTeam, winnerOutfits };
+    }
+
+    const { standings, announcement } = await postGameMedia(env, {
+      game,
+      finalContext,
+      captureScreenshots,
+    });
     return jsonResponse(200, {
       ok: true,
       game,
       saved: check.results.length,
       standingsPosted: standings.posted,
       ...(standings.error ? { standingsError: standings.error } : {}),
+      ...(announcement
+        ? {
+            announcementPosted: announcement.posted,
+            ...(announcement.error ? { announcementError: announcement.error } : {}),
+          }
+        : {}),
     });
   }
 
   return jsonResponse(404, { error: 'Not Found' });
 }
 
-export function createWorker({ captureStandings = captureStandingsScreenshot } = {}) {
+export function createWorker({ captureScreenshots = captureGameScreenshots } = {}) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
 
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
         try {
-          return await handleApiRequest(request, env, url, captureStandings);
+          return await handleApiRequest(request, env, url, captureScreenshots);
         } catch (err) {
           console.error('[worker] Unhandled request error:', err);
           return jsonResponse(500, { error: 'Internal Server Error' });

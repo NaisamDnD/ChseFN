@@ -1,4 +1,5 @@
 const FORTNITE_API_BASE = 'https://fortnite-api.com/v2/stats/br/v2';
+const FORTNITE_COSMETICS_SEARCH_URL = 'https://fortnite-api.com/v2/cosmetics/br/search';
 const ACCOUNT_TYPES = ['epic', 'psn', 'xbl'];
 
 export class EpicError extends Error {
@@ -113,6 +114,71 @@ export function createEpic({
       }
 
       return null;
+    },
+
+    async findOutfit(name) {
+      const trimmed = String(name ?? '').trim();
+      const qs = new URLSearchParams({
+        name: trimmed,
+        type: 'outfit',
+        matchMethod: 'full',
+      });
+      const url = `${FORTNITE_COSMETICS_SEARCH_URL}?${qs.toString()}`;
+      const headers =
+        typeof apiKey === 'string' && apiKey.trim().length > 0
+          ? { Authorization: apiKey }
+          : {};
+
+      let res;
+      try {
+        res = await fetchFn(url, { method: 'GET', headers });
+      } catch (err) {
+        throw new EpicError('Epic API network request failed', {
+          status: 0,
+          body: err instanceof Error ? err.message : String(err),
+          cause: err,
+        });
+      }
+
+      if (res.status === 404) {
+        return null;
+      }
+
+      if (res.status === 200) {
+        let payload;
+        try {
+          payload = await res.json();
+        } catch (err) {
+          throw new EpicError('Cosmetic lookup returned invalid JSON', {
+            status: res.status,
+            body: '',
+            cause: err,
+          });
+        }
+
+        const cosmetic = payload?.data;
+        const image = cosmetic?.images?.featured ?? cosmetic?.images?.icon;
+        if (!cosmetic || typeof image !== 'string' || !image.trim()) {
+          throw new EpicError('Cosmetic lookup returned unexpected payload', {
+            status: res.status,
+            body: JSON.stringify(payload),
+          });
+        }
+
+        return {
+          name:
+            typeof cosmetic.name === 'string' && cosmetic.name.trim()
+              ? cosmetic.name.trim()
+              : trimmed,
+          image: image.trim(),
+        };
+      }
+
+      const body = await readErrorBody(res);
+      throw new EpicError(`Cosmetic lookup failed (${res.status})`, {
+        status: res.status,
+        body,
+      });
     },
   };
 }

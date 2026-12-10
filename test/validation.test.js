@@ -309,6 +309,48 @@ test('validateGameResults checks game range, team uniqueness, placement uniquene
     validateGameResults(1, { results: [{ teamId: 1, placement: 1, kills: -1 }] }, ids).ok,
     false
   );
+
+  // Non-final game ignores winnerSkins
+  assert.equal(
+    validateGameResults(
+      RULES.games - 1,
+      { results: [{ teamId: 1, placement: 1, kills: 2 }], winnerSkins: 'ignored' },
+      ids
+    ).ok,
+    true
+  );
+
+  // Final game requires two trimmed winnerSkins <= 64 chars
+  const validFinal = validateGameResults(
+    RULES.games,
+    {
+      results: [{ teamId: 1, placement: 1, kills: 2 }],
+      winnerSkins: ['  Peely  ', '  Jonesy The First '],
+    },
+    ids
+  );
+  assert.equal(validFinal.ok, true);
+  assert.deepEqual(validFinal.winnerSkins, ['Peely', 'Jonesy The First']);
+
+  for (const badSkins of [
+    undefined,
+    null,
+    'Peely',
+    [],
+    ['Peely'],
+    ['Peely', 'Aura', 'Drift'],
+    ['', 'Peely'],
+    ['   ', 'Peely'],
+    ['Peely', 'a'.repeat(65)],
+    ['Peely', 123],
+  ]) {
+    const res = validateGameResults(
+      RULES.games,
+      { results: [{ teamId: 1, placement: 1, kills: 2 }], winnerSkins: badSkins },
+      ids
+    );
+    assert.equal(res.ok, false);
+  }
 });
 
 test('validateLobbyPost trims valid matchmaking codes and rejects invalid games or codes', () => {

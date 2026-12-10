@@ -188,7 +188,7 @@ test('postImage posts multipart FormData with payload_json and files[0] PNG', as
   const payloadJson = calls[0].init.body.get('payload_json');
   assert.deepEqual(JSON.parse(payloadJson), {
     content: 'Standings update',
-    allowed_mentions: { parse: ['users'] },
+    allowed_mentions: { parse: ['users'], roles: ['456'] },
   });
 
   const file = calls[0].init.body.get('files[0]');
