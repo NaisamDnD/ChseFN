@@ -8,6 +8,7 @@ import {
   validateEpicName,
   validateEpicPlayers,
   validateGameResults,
+  validateLobbyPost,
   validateRegistration,
 } from '../src/validation.js';
 
@@ -308,4 +309,37 @@ test('validateGameResults checks game range, team uniqueness, placement uniquene
     validateGameResults(1, { results: [{ teamId: 1, placement: 1, kills: -1 }] }, ids).ok,
     false
   );
+});
+
+test('validateLobbyPost trims valid matchmaking codes and rejects invalid games or codes', () => {
+  assert.deepEqual(validateLobbyPost({ game: 1, code: '  Kaani_Cup-01  ' }), {
+    ok: true,
+    value: { game: 1, code: 'Kaani_Cup-01' },
+  });
+  assert.deepEqual(validateLobbyPost({ game: RULES.games, code: 'abc' }), {
+    ok: true,
+    value: { game: RULES.games, code: 'abc' },
+  });
+
+  const badInputs = [
+    null,
+    [],
+    { game: 0, code: 'VALID' },
+    { game: RULES.games + 1, code: 'VALID' },
+    { game: 1.5, code: 'VALID' },
+    { game: '1', code: 'VALID' },
+    { game: 1, code: '' },
+    { game: 1, code: 'ab' },
+    { game: 1, code: 'a'.repeat(33) },
+    { game: 1, code: 'bad code' },
+    { game: 1, code: 'bad!code' },
+    { game: 1, code: 'bad\n@everyone' },
+    { game: 1, code: 12345 },
+  ];
+
+  for (const input of badInputs) {
+    const res = validateLobbyPost(input);
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 400);
+  }
 });

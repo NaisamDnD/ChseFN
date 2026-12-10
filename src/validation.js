@@ -2,6 +2,7 @@ import { normalizeName } from './names.js';
 import { RULES } from './rules.js';
 
 const DISCORD_USERNAME_RE = /^[a-z0-9_.]{2,32}$/;
+const LOBBY_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
 export const EPIC_NAME_MIN = 3;
 export const EPIC_NAME_MAX = 16;
@@ -242,4 +243,31 @@ export function validateGameResults(game, body, existingTeamIds) {
   }
 
   return { ok: true, results };
+}
+
+export function validateLobbyPost(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, status: 400, error: 'Body must be a JSON object' };
+  }
+
+  const { game } = body;
+  if (!Number.isInteger(game) || game < 1 || game > RULES.games) {
+    return {
+      ok: false,
+      status: 400,
+      error: `game must be an integer between 1 and ${RULES.games}`,
+    };
+  }
+
+  const code = cleanField(body.code);
+  if (!code || !LOBBY_CODE_RE.test(code)) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        'Matchmaking code must be 3–32 characters using only letters, numbers, hyphens, or underscores',
+    };
+  }
+
+  return { ok: true, value: { game, code } };
 }

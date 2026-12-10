@@ -61,7 +61,11 @@
 
       <nav class="sidebar-nav" aria-label="Admin sections">
         <div class="nav-group">Host Menu</div>
-        <a class="nav-item" href="/admin.html" aria-current="page">
+        <a class="nav-item" href="#host-card">
+          <svg aria-hidden="true"><use href="#ico-bolt"/></svg>
+          <span>Host a Game</span>
+        </a>
+        <a class="nav-item" href="#import-card" aria-current="page">
           <svg aria-hidden="true"><use href="#ico-crosshair"/></svg>
           <span>Match Results</span>
         </a>
@@ -107,7 +111,7 @@
       <main class="canvas">
         <div class="title-row">
           <h1>Tournament Admin</h1>
-          <p class="title-sub">Import FNPR replay reports after each game, verify placements and eliminations, and manage registered duos.</p>
+          <p class="title-sub">Post custom lobby codes to Discord, import FNPR replay reports after each game, and manage registered duos.</p>
         </div>
 
         <section class="kpis" id="admin-kpis" aria-label="Tournament progress" hidden>
@@ -218,6 +222,51 @@
             </div>
           </section>
         </div>
+
+        <section class="panel" id="host-card" hidden>
+          <div class="panel-head">
+            <h2>Host a Game</h2>
+            <span class="panel-meta">#lobby-codes · Pings @Participant</span>
+          </div>
+
+          <form id="lobby-form" class="toolbar">
+            <div class="field field-compact">
+              <label for="lobby-game-select">Game</label>
+              <select id="lobby-game-select"></select>
+            </div>
+            <div class="field">
+              <label for="lobby-code-input">Matchmaking Code</label>
+              <input
+                id="lobby-code-input"
+                type="text"
+                maxlength="32"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="e.g. KAANI-G1"
+              >
+            </div>
+            <div>
+              <button type="submit" class="fn-btn fn-btn-yellow" id="lobby-review-btn">
+                <span>Send Lobby Code to Discord</span>
+              </button>
+            </div>
+          </form>
+
+          <div class="lobby-confirm" id="lobby-confirm-box" hidden>
+            <p class="lobby-confirm-title">Confirm message to post in #lobby-codes</p>
+            <pre class="lobby-preview" id="lobby-preview"></pre>
+            <div class="actions-row">
+              <button type="button" class="fn-btn fn-btn-yellow fn-btn-sm" id="lobby-confirm-btn">
+                <span>Confirm &amp; Post</span>
+              </button>
+              <button type="button" class="fn-btn fn-btn-ghost fn-btn-sm" id="lobby-cancel-btn">
+                <span>Cancel</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="status-msg" id="lobby-status" role="status" aria-live="polite"></div>
+        </section>
 
         <section class="panel" id="import-card" hidden>
           <div class="panel-head">
@@ -333,12 +382,23 @@
     const authCard = document.getElementById('auth-card');
     const adminKpis = document.getElementById('admin-kpis');
     const gameStrip = document.getElementById('game-strip');
+    const hostCard = document.getElementById('host-card');
     const importCard = document.getElementById('import-card');
     const teamsCard = document.getElementById('teams-card');
     const logoutBtn = document.getElementById('logout-btn');
     const authForm = document.getElementById('auth-form');
     const passwordInput = document.getElementById('admin-password');
     const authStatus = document.getElementById('auth-status');
+
+    const lobbyForm = document.getElementById('lobby-form');
+    const lobbyGameSelect = document.getElementById('lobby-game-select');
+    const lobbyCodeInput = document.getElementById('lobby-code-input');
+    const lobbyReviewBtn = document.getElementById('lobby-review-btn');
+    const lobbyConfirmBox = document.getElementById('lobby-confirm-box');
+    const lobbyPreview = document.getElementById('lobby-preview');
+    const lobbyConfirmBtn = document.getElementById('lobby-confirm-btn');
+    const lobbyCancelBtn = document.getElementById('lobby-cancel-btn');
+    const lobbyStatus = document.getElementById('lobby-status');
 
     const kpiTeams = document.getElementById('kpi-teams');
     const kpiGames = document.getElementById('kpi-games');
@@ -364,12 +424,15 @@
     const teamsBody = document.getElementById('teams-body');
     const teamsStatus = document.getElementById('teams-status');
 
+    const LOBBY_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
+
     let isAuthenticated = false;
     let registeredTeams = [];
     let savedResults = [];
     let totalGames = 6;
     let maxTeams = 20;
     let previewRows = [];
+    let pendingLobby = null;
 
     function renderPublicOverview(data) {
       if (!data) return;
@@ -424,9 +487,40 @@
       authCard.hidden = authenticated;
       adminKpis.hidden = !authenticated;
       gameStrip.hidden = !authenticated;
+      hostCard.hidden = !authenticated;
       importCard.hidden = !authenticated;
       teamsCard.hidden = !authenticated;
       logoutBtn.hidden = !authenticated;
+    }
+
+    function hideLobbyConfirm() {
+      pendingLobby = null;
+      lobbyConfirmBox.hidden = true;
+    }
+
+    function renderLobbyGameSelector() {
+      const prev = lobbyGameSelect.value;
+      if (lobbyGameSelect.options.length !== totalGames) {
+        lobbyGameSelect.replaceChildren();
+        for (let g = 1; g <= totalGames; g += 1) {
+          const opt = el('option', '', `Game ${g} of ${totalGames}`);
+          opt.value = String(g);
+          lobbyGameSelect.appendChild(opt);
+        }
+      }
+      if (prev && Number(prev) >= 1 && Number(prev) <= totalGames) {
+        lobbyGameSelect.value = prev;
+        return;
+      }
+      const savedGames = new Set(savedResults.map((r) => r.game));
+      let nextGame = 1;
+      for (let g = 1; g <= totalGames; g += 1) {
+        if (!savedGames.has(g)) {
+          nextGame = g;
+          break;
+        }
+      }
+      lobbyGameSelect.value = String(nextGame);
     }
 
     function el(tag, className, text) {
@@ -724,6 +818,7 @@
       maxTeams = data.maxTeams;
       renderKpis();
       renderGameSelector();
+      renderLobbyGameSelector();
       renderTeamsTable();
     }
 
@@ -755,10 +850,86 @@
       sessionStorage.removeItem(STORAGE_KEY);
       previewRows = [];
       renderPreview();
+      hideLobbyConfirm();
+      lobbyCodeInput.value = '';
       setAuthenticated(false);
+      setStatus(lobbyStatus, '');
       setStatus(gameStatus, '');
       setStatus(teamsStatus, '');
       poller.refresh();
+    });
+
+    lobbyGameSelect.addEventListener('change', hideLobbyConfirm);
+    lobbyCodeInput.addEventListener('input', hideLobbyConfirm);
+
+    lobbyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      setStatus(lobbyStatus, '');
+      const game = Number(lobbyGameSelect.value);
+      const code = lobbyCodeInput.value.trim();
+
+      if (!Number.isInteger(game) || game < 1 || game > totalGames) {
+        hideLobbyConfirm();
+        setStatus(lobbyStatus, `Select a valid game (1–${totalGames}).`, 'err');
+        return;
+      }
+      if (!LOBBY_CODE_RE.test(code)) {
+        hideLobbyConfirm();
+        setStatus(
+          lobbyStatus,
+          'Matchmaking code must be 3–32 characters using only letters, numbers, hyphens, or underscores.',
+          'err'
+        );
+        lobbyCodeInput.focus();
+        return;
+      }
+
+      pendingLobby = { game, code };
+      lobbyPreview.textContent =
+        `@Participant Game ${game} of ${totalGames} — lobby is open!\n` +
+        `Matchmaking code: ${code}\n` +
+        `Queue up now. The match starts as soon as all teams are in the queue, and at the latest ~10 minutes from now (live Discord countdown).`;
+      lobbyConfirmBox.hidden = false;
+      lobbyConfirmBtn.focus();
+    });
+
+    lobbyCancelBtn.addEventListener('click', () => {
+      hideLobbyConfirm();
+      setStatus(lobbyStatus, '');
+    });
+
+    lobbyConfirmBtn.addEventListener('click', async () => {
+      if (!pendingLobby) return;
+      const payload = pendingLobby;
+      const confirmLabel = lobbyConfirmBtn.querySelector('span');
+      lobbyReviewBtn.disabled = true;
+      lobbyConfirmBtn.disabled = true;
+      lobbyCancelBtn.disabled = true;
+      if (confirmLabel) confirmLabel.textContent = 'Posting…';
+      setStatus(lobbyStatus, 'Posting lobby code to #lobby-codes…');
+
+      try {
+        const data = await api('/api/admin/lobby', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        hideLobbyConfirm();
+        lobbyCodeInput.value = '';
+        setStatus(
+          lobbyStatus,
+          `Posted Game ${data.game} lobby code (${data.code}) to #lobby-codes.`,
+          'ok'
+        );
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        setStatus(lobbyStatus, err.message, 'err');
+      } finally {
+        if (confirmLabel) confirmLabel.textContent = 'Confirm & Post';
+        lobbyReviewBtn.disabled = false;
+        lobbyConfirmBtn.disabled = false;
+        lobbyCancelBtn.disabled = false;
+      }
     });
 
     gameSelect.addEventListener('change', () => {
@@ -887,22 +1058,35 @@
       }
 
       saveGameBtn.disabled = true;
+      const saveBtnLabel = saveGameBtn.querySelector('span');
+      if (saveBtnLabel) saveBtnLabel.textContent = 'Posting Standings…';
+      setStatus(gameStatus, `Saving Game ${game} and posting standings to #leaderboard…`);
       try {
         const data = await api(`/api/admin/games/${game}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ results }),
         });
-        setStatus(
-          gameStatus,
-          `Saved ${data.saved} team result(s) for Game ${data.game}. Leaderboard updated live.`,
-          'ok'
-        );
+        if (data.standingsPosted) {
+          setStatus(
+            gameStatus,
+            `Saved ${data.saved} team result(s) for Game ${data.game}. Standings posted to #leaderboard.`,
+            'ok'
+          );
+        } else {
+          const reason = data.standingsError || 'unknown error';
+          setStatus(
+            gameStatus,
+            `Saved ${data.saved} team result(s) for Game ${data.game}, but posting standings failed: ${reason}`,
+            'warn'
+          );
+        }
         await poller.refresh();
       } catch (err) {
         if (err.status === 401) return handleAuthLoss();
         setStatus(gameStatus, err.message, 'err');
       } finally {
+        if (saveBtnLabel) saveBtnLabel.textContent = 'Save Game';
         saveGameBtn.disabled = false;
       }
     });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import worker from '../src/worker.js';
+import worker, { createWorker } from '../src/worker.js';
 import { createFakeD1 } from './helpers/d1.js';
 
 const FIXTURE_PATH = path.resolve(
@@ -15,6 +15,9 @@ const FIXTURE_PATH = path.resolve(
 
 const GUILD_ID = '1566742218893566064';
 const ROLE_ID = '777888999';
+const LOBBY_CHANNEL_ID = '1580182048927252582';
+const LEADERBOARD_CHANNEL_ID = '1580181998066995272';
+const PUBLIC_SITE_URL = 'https://kaanifn.pages.dev';
 
 function makeEnv(d1, adminPassword = 'test-admin-secret') {
   return {
@@ -23,6 +26,9 @@ function makeEnv(d1, adminPassword = 'test-admin-secret') {
     DISCORD_BOT_TOKEN: 'test-bot-token',
     DISCORD_GUILD_ID: GUILD_ID,
     DISCORD_PARTICIPANT_ROLE_ID: ROLE_ID,
+    DISCORD_LOBBY_CHANNEL_ID: LOBBY_CHANNEL_ID,
+    DISCORD_LEADERBOARD_CHANNEL_ID: LEADERBOARD_CHANNEL_ID,
+    PUBLIC_SITE_URL,
     FORTNITE_API_KEY: 'test-fortnite-key',
   };
 }
@@ -43,11 +49,13 @@ function createDiscordFetchStub({
   onSearch,
   onAddRole,
   onRemoveRole,
+  onPostMessage,
   epicAccounts,
   onEpicLookup,
 } = {}) {
   const addedRoles = [];
   const removedRoles = [];
+  const postedMessages = [];
   const epicCalls = [];
 
   const stubFetch = async (url, init = {}) => {
@@ -151,12 +159,47 @@ function createDiscordFetchStub({
         removedRoles.push(userId);
         return new Response(null, { status: 204 });
       }
+
+      const channelMsgMatch = parsed.pathname.match(/^\/api\/v10\/channels\/([^/]+)\/messages$/);
+      if (channelMsgMatch && init.method === 'POST') {
+        const channelId = decodeURIComponent(channelMsgMatch[1]);
+        if (onPostMessage) {
+          const custom = await onPostMessage(channelId, init);
+          if (custom) return custom;
+        }
+        if (init.body instanceof FormData) {
+          const payload = JSON.parse(init.body.get('payload_json'));
+          const file = init.body.get('files[0]');
+          postedMessages.push({
+            channelId,
+            kind: 'multipart',
+            payload,
+            file: file
+              ? {
+                  name: file.name,
+                  type: file.type,
+                  bytes: new Uint8Array(await file.arrayBuffer()),
+                }
+              : null,
+          });
+        } else {
+          postedMessages.push({
+            channelId,
+            kind: 'json',
+            payload: JSON.parse(init.body),
+          });
+        }
+        return new Response(JSON.stringify({ id: `msg-${postedMessages.length}` }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
     }
 
     throw new Error(`Unexpected fetch call: ${init.method} ${url}`);
   };
 
-  return { stubFetch, addedRoles, removedRoles, epicCalls };
+  return { stubFetch, addedRoles, removedRoles, postedMessages, epicCalls };
 }
 
 async function withStubbedFetch(stubFetch, fn) {
@@ -302,7 +345,12 @@ test('worker handles Discord-verified registration, role assignment, leaderboard
         env
       );
       assert.equal(putRes.status, 200);
-      assert.deepEqual(await putRes.json(), { ok: true, game: 1, saved: 2 });
+      const putBody = await putRes.json();
+      assert.equal(putBody.ok, true);
+      assert.equal(putBody.game, 1);
+      assert.equal(putBody.saved, 2);
+      assert.equal(putBody.standingsPosted, false);
+      assert.match(putBody.standingsError, /BROWSER/);
 
       // Leaderboard reflects saved scores
       const lbAfter = await (await worker.fetch(apiRequest('/api/leaderboard'), env)).json();
@@ -837,6 +885,247 @@ test('POST /api/register returns 503, stores nothing, and adds no roles when Epi
 
       const teams = await (await worker.fetch(apiRequest('/api/teams'), env)).json();
       assert.equal(teams.count, 0);
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('POST /api/admin/lobby requires auth, validates input, posts role-ping countdown message, and handles Discord errors', async () => {
+  const d1 = createFakeD1();
+  const env = makeEnv(d1);
+  let failDiscord = false;
+  const { stubFetch, postedMessages } = createDiscordFetchStub({
+    onPostMessage: () => {
+      if (failDiscord) {
+        return new Response('Discord outage', { status: 500 });
+      }
+      return null;
+    },
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      // Auth checks
+      const noAuth = await worker.fetch(
+        apiRequest('/api/admin/lobby', { method: 'POST', body: { game: 1, code: 'KAANI-1' } }),
+        env
+      );
+      assert.equal(noAuth.status, 401);
+
+      const badAuth = await worker.fetch(
+        apiRequest('/api/admin/lobby', {
+          method: 'POST',
+          token: 'wrong-password',
+          body: { game: 1, code: 'KAANI-1' },
+        }),
+        env
+      );
+      assert.equal(badAuth.status, 401);
+
+      // Method check
+      const wrongMethod = await worker.fetch(
+        apiRequest('/api/admin/lobby', { method: 'GET', token: 'test-admin-secret' }),
+        env
+      );
+      assert.equal(wrongMethod.status, 405);
+
+      // Validation errors -> 400
+      for (const badBody of [
+        { game: 0, code: 'KAANI-1' },
+        { game: 7, code: 'KAANI-1' },
+        { game: '1', code: 'KAANI-1' },
+        { game: 1, code: 'ab' },
+        { game: 1, code: 'a'.repeat(33) },
+        { game: 1, code: 'bad code!' },
+      ]) {
+        const res = await worker.fetch(
+          apiRequest('/api/admin/lobby', {
+            method: 'POST',
+            token: 'test-admin-secret',
+            body: badBody,
+          }),
+          env
+        );
+        assert.equal(res.status, 400);
+      }
+      assert.equal(postedMessages.length, 0);
+
+      // Valid post
+      const beforeUnix = Math.floor(Date.now() / 1000);
+      const okRes = await worker.fetch(
+        apiRequest('/api/admin/lobby', {
+          method: 'POST',
+          token: 'test-admin-secret',
+          body: { game: 2, code: '  KAANI_G2-ME  ' },
+        }),
+        env
+      );
+      const afterUnix = Math.floor(Date.now() / 1000);
+
+      assert.equal(okRes.status, 200);
+      const okBody = await okRes.json();
+      assert.equal(okBody.ok, true);
+      assert.equal(okBody.game, 2);
+      assert.equal(okBody.code, 'KAANI_G2-ME');
+      assert.ok(okBody.startUnix >= beforeUnix + 600 && okBody.startUnix <= afterUnix + 600);
+
+      assert.equal(postedMessages.length, 1);
+      assert.equal(postedMessages[0].channelId, LOBBY_CHANNEL_ID);
+      assert.equal(postedMessages[0].kind, 'json');
+      assert.deepEqual(postedMessages[0].payload.allowed_mentions, {
+        parse: [],
+        roles: [ROLE_ID],
+      });
+      const content = postedMessages[0].payload.content;
+      assert.match(content, new RegExp(`^<@&${ROLE_ID}> \\*\\*Game 2 of 6 — lobby is open!\\*\\*`));
+      assert.match(content, /Matchmaking code: `KAANI_G2-ME`/);
+      assert.match(
+        content,
+        new RegExp(`<t:${okBody.startUnix}:t> \\(<t:${okBody.startUnix}:R>\\)`)
+      );
+
+      // Discord failure -> 503
+      failDiscord = true;
+      const errRes = await worker.fetch(
+        apiRequest('/api/admin/lobby', {
+          method: 'POST',
+          token: 'test-admin-secret',
+          body: { game: 3, code: 'KAANI-G3' },
+        }),
+        env
+      );
+      assert.equal(errRes.status, 503);
+      assert.deepEqual(await errRes.json(), {
+        error: 'Could not post to Discord right now. Try again in a minute.',
+      });
+    });
+  } finally {
+    d1.close();
+  }
+});
+
+test('PUT /api/admin/games/:n posts standings PNG to #leaderboard when screenshot succeeds, and still saves when screenshot or Discord fails', async () => {
+  const d1 = createFakeD1();
+  const fakeBrowser = { kind: 'fake-browser-binding' };
+  const env = { ...makeEnv(d1), BROWSER: fakeBrowser };
+  const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 42]);
+  const captureCalls = [];
+  let captureError = null;
+  let discordPostFail = false;
+
+  const testWorker = createWorker({
+    captureStandings: async (browserBinding, siteUrl) => {
+      captureCalls.push({ browserBinding, siteUrl });
+      if (captureError) throw captureError;
+      return fakePng;
+    },
+  });
+
+  const { stubFetch, postedMessages } = createDiscordFetchStub({
+    members: [
+      { id: '801', username: 'lb_p1' },
+      { id: '802', username: 'lb_p2' },
+    ],
+    onPostMessage: () => {
+      if (discordPostFail) {
+        return new Response('Discord upload error', { status: 500 });
+      }
+      return null;
+    },
+  });
+
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const reg = await testWorker.fetch(
+        apiRequest('/api/register', {
+          method: 'POST',
+          body: {
+            teamName: 'Board Team',
+            player1: 'BoardOne',
+            player2: 'BoardTwo',
+            discord1: 'lb_p1',
+            discord2: 'lb_p2',
+          },
+        }),
+        env
+      );
+      assert.equal(reg.status, 201);
+      const { team } = await reg.json();
+
+      // 1. Happy path: saves game and posts PNG to #leaderboard
+      const okRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/1', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: { results: [{ teamId: team.id, placement: 1, kills: 5 }] },
+        }),
+        env
+      );
+      assert.equal(okRes.status, 200);
+      assert.deepEqual(await okRes.json(), {
+        ok: true,
+        game: 1,
+        saved: 1,
+        standingsPosted: true,
+      });
+
+      assert.equal(captureCalls.length, 1);
+      assert.equal(captureCalls[0].browserBinding, fakeBrowser);
+      assert.equal(captureCalls[0].siteUrl, PUBLIC_SITE_URL);
+
+      assert.equal(postedMessages.length, 1);
+      assert.equal(postedMessages[0].channelId, LEADERBOARD_CHANNEL_ID);
+      assert.equal(postedMessages[0].kind, 'multipart');
+      assert.deepEqual(postedMessages[0].payload, {
+        content: `📊 Standings after Game 1 of 6 — full table: ${PUBLIC_SITE_URL}/#standings`,
+        allowed_mentions: { parse: [] },
+      });
+      assert.equal(postedMessages[0].file.name, 'standings-game-1.png');
+      assert.equal(postedMessages[0].file.type, 'image/png');
+      assert.deepEqual(postedMessages[0].file.bytes, fakePng);
+
+      // 2. Screenshot failure: game save still succeeds and stores results
+      captureError = new Error('Browser Rendering daily limit reached');
+      const captureFailRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/2', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: { results: [{ teamId: team.id, placement: 2, kills: 3 }] },
+        }),
+        env
+      );
+      assert.equal(captureFailRes.status, 200);
+      assert.deepEqual(await captureFailRes.json(), {
+        ok: true,
+        game: 2,
+        saved: 1,
+        standingsPosted: false,
+        standingsError: 'Browser Rendering daily limit reached',
+      });
+
+      // 3. Discord upload failure: game save still succeeds and reports Discord error
+      captureError = null;
+      discordPostFail = true;
+      const discordFailRes = await testWorker.fetch(
+        apiRequest('/api/admin/games/3', {
+          method: 'PUT',
+          token: 'test-admin-secret',
+          body: { results: [{ teamId: team.id, placement: 3, kills: 2 }] },
+        }),
+        env
+      );
+      assert.equal(discordFailRes.status, 200);
+      const discordFailBody = await discordFailRes.json();
+      assert.equal(discordFailBody.ok, true);
+      assert.equal(discordFailBody.game, 3);
+      assert.equal(discordFailBody.saved, 1);
+      assert.equal(discordFailBody.standingsPosted, false);
+      assert.match(discordFailBody.standingsError, /500/);
+
+      // Verify all three games were persisted in D1 despite failures on games 2 & 3
+      const lb = await (await testWorker.fetch(apiRequest('/api/leaderboard'), env)).json();
+      assert.equal(lb.leaderboard[0].games.length, 3);
     });
   } finally {
     d1.close();

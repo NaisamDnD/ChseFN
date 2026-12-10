@@ -219,7 +219,8 @@
 .panel[hidden],
 .grid-12[hidden],
 .warn-banner[hidden],
-.missing-box[hidden] {
+.missing-box[hidden],
+.lobby-confirm[hidden] {
   display: none;
 }
 
@@ -428,6 +429,10 @@
   gap: 6px;
   flex: 1 1 200px;
   min-width: 0;
+}
+
+.field-compact {
+  flex: 0 1 180px;
 }
 
 .field label {
@@ -673,6 +678,46 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 18px;
+}
+
+.lobby-confirm {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 2px;
+  background: rgba(6, 7, 11, 0.92);
+  border: 1.5px solid rgba(255, 210, 31, 0.55);
+  border-left: 4px solid var(--fn-yellow);
+}
+
+.lobby-confirm-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fn-yellow);
+}
+
+.lobby-preview {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 2px;
+  background: rgba(14, 17, 27, 0.96);
+  border: 1px solid rgba(43, 107, 255, 0.32);
+  color: var(--fn-ink-soft);
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lobby-confirm .actions-row {
+  margin-top: 14px;
+}
+
+.status-msg.warn {
+  color: var(--fn-warn);
 }
 
 /* ==========================================================================

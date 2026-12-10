@@ -33,7 +33,11 @@ npm test
 | `DISCORD_BOT_TOKEN` | Yes | Secret Discord bot token used to verify server membership on registration and assign/remove the Participant role. Set in `.dev.vars` locally and via `npx wrangler secret put DISCORD_BOT_TOKEN` for production. |
 | `FORTNITE_API_KEY` | Yes | Secret [fortnite-api.com](https://fortnite-api.com) API key used to look up and verify Epic Games display names (`GET /api/epic-lookup` and `POST /api/register`). Set in `.dev.vars` locally and via `npx wrangler secret put FORTNITE_API_KEY` for production. |
 | `DISCORD_GUILD_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the tournament Discord server ID. |
-| `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration and removed when a team is deleted. |
+| `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration, removed when a team is deleted, and pinged in `#lobby-codes`. |
+| `DISCORD_LOBBY_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#lobby-codes` channel ID where custom matchmaking codes are posted. |
+| `DISCORD_LEADERBOARD_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#leaderboard` channel ID where standings screenshots are posted after each saved game. |
+| `PUBLIC_SITE_URL` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the public site URL (`https://kaanifn.pages.dev`) rendered for leaderboard screenshots and linked in captions. |
+| `BROWSER` (Browser Rendering binding) | Yes | Cloudflare Browser Rendering binding configured in `wrangler.jsonc` (`browser`) used via `@cloudflare/puppeteer` to capture `#standings` screenshots. |
 | `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |
 | `ASSETS` | Yes | Cloudflare Workers static assets binding serving `./public`. |
 
@@ -82,10 +86,11 @@ cd pages-proxy && npx wrangler pages deploy --branch main
 ## Tournament Flow
 
 1. **Register on the site:** Share `/register`. Both players must join the Discord server first. Duos enter their team name, each player's in-game Epic Games display name, and both players' Discord usernames (kept admin-only). Each Epic name is looked up against Epic Games (falling back across Epic, PlayStation, and Xbox) with an inline **"Is this you?"** confirmation before the form can be submitted. On submit, the worker re-verifies both Epic accounts and both Discord accounts in parallel, stores the canonical Epic display names, and automatically assigns the `Participant` role to both players. Registered teams update live (`X/20`). Deleting a team in `/admin` automatically removes the `Participant` role from both players.
-2. **Record each Reload custom lobby:** Make sure **Record Replays** is enabled in Fortnite settings for the host/recorder.
+2. **Host a game (post lobby code):** Open `/admin`, select the game (1–6) in **Host a Game**, enter the Fortnite custom matchmaking key, review the confirmation preview, and click **Confirm & Post**. The bot posts the code to `#lobby-codes`, pinging `@Participant` with a live 10-minute Discord countdown.
+3. **Record each Reload custom lobby:** Make sure **Record Replays** is enabled in Fortnite settings for the host/recorder.
    - **Important recording tip:** The recorder **must stay in the match until it completely finishes**. Getting eliminated early and spectating until the Victory Royale screen is completely fine — leaving back to the lobby early causes FNPR to export placements as `"-"` (incomplete recording).
-3. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.
-4. **Import, review, and save:** Open `/admin`, select the game (1–6), and upload the FNPR `.html` file.
+4. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.
+5. **Import, review, and save:** Open `/admin`, select the game (1–6), and upload the FNPR `.html` file.
    - Player names are matched automatically (including Unicode/Cyrillic look-alikes), bot-only teams are dropped, and any unmatched rows or missing registered teams are highlighted for review.
-   - Fix any unmatched team dropdowns or missing placements, then click **Save game**. The live leaderboard at `/` updates automatically for all viewers.
-5. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual entry** on `/admin` to fill the same table with all registered teams and enter placements and kills by hand.
+   - Fix any unmatched team dropdowns or missing placements, then click **Save Game**. The live leaderboard at `/` updates automatically, and the Worker captures a screenshot of `#standings` via Browser Rendering and posts it to `#leaderboard` (if capturing or posting fails, the game save still succeeds and `/admin` shows the error).
+6. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual Entry** on `/admin` to fill the same table with all registered teams and enter placements and kills by hand.

@@ -24,6 +24,15 @@ export function createDiscord({
     }
   }
 
+  function assertChannelId(channelId) {
+    if (!channelId) {
+      throw new DiscordError('Discord channel configuration is missing', {
+        status: 500,
+        body: 'Missing Discord channel ID',
+      });
+    }
+  }
+
   async function request(path, options = {}) {
     assertConfigured();
     const url = `${DISCORD_API_BASE}${path}`;
@@ -133,6 +142,58 @@ export function createDiscord({
       if (!res.ok) {
         const body = await readErrorBody(res);
         throw new DiscordError(`Discord remove role failed (${res.status})`, {
+          status: res.status,
+          body,
+        });
+      }
+    },
+
+    async postMessage(channelId, { content }) {
+      assertChannelId(channelId);
+      const res = await request(
+        `/channels/${encodeURIComponent(channelId)}/messages`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content,
+            allowed_mentions: { parse: [], roles: [roleId] },
+          }),
+        }
+      );
+
+      if (!res.ok) {
+        const body = await readErrorBody(res);
+        throw new DiscordError(`Discord post message failed (${res.status})`, {
+          status: res.status,
+          body,
+        });
+      }
+    },
+
+    async postImage(channelId, { content, filename, image }) {
+      assertChannelId(channelId);
+      const form = new FormData();
+      form.append(
+        'payload_json',
+        JSON.stringify({
+          content,
+          allowed_mentions: { parse: [] },
+        })
+      );
+      form.append('files[0]', new Blob([image], { type: 'image/png' }), filename);
+
+      const res = await request(
+        `/channels/${encodeURIComponent(channelId)}/messages`,
+        {
+          method: 'POST',
+          body: form,
+        }
+      );
+
+      if (!res.ok) {
+        const body = await readErrorBody(res);
+        throw new DiscordError(`Discord post image failed (${res.status})`, {
           status: res.status,
           body,
         });

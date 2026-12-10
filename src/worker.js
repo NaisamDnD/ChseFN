@@ -3,17 +3,20 @@ import { createDiscord } from './discord.js';
 import { createEpic } from './epic.js';
 import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
+import { captureStandingsScreenshot } from './screenshot.js';
 import { leaderboard } from './scoring.js';
 import {
   validateDiscordMembers,
   validateEpicName,
   validateEpicPlayers,
   validateGameResults,
+  validateLobbyPost,
   validateRegistration,
 } from './validation.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_IMPORT_BYTES = 1024 * 1024;
+const LOBBY_COUNTDOWN_SECONDS = 10 * 60;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -139,15 +142,54 @@ function createEpicClient(env) {
   });
 }
 
-function discordFailureResponse(err) {
+function discordFailureResponse(
+  err,
+  message = 'Could not check Discord right now. Try again in a minute.'
+) {
   console.error('[worker] Discord API error:', {
     status: err?.status,
     message: err?.message,
     body: err?.body,
   });
-  return jsonResponse(503, {
-    error: 'Could not check Discord right now. Try again in a minute.',
-  });
+  return jsonResponse(503, { error: message });
+}
+
+function formatLobbyMessage({ roleId, game, code, startUnix }) {
+  return (
+    `<@&${roleId}> **Game ${game} of ${RULES.games} — lobby is open!**\n` +
+    `Matchmaking code: \`${code}\`\n` +
+    `Queue up now. The match starts as soon as all teams are in the queue, and at the latest <t:${startUnix}:t> (<t:${startUnix}:R>).`
+  );
+}
+
+function formatStandingsCaption(game, siteUrl) {
+  const base = String(siteUrl).replace(/\/+$/, '');
+  return `📊 Standings after Game ${game} of ${RULES.games} — full table: ${base}/#standings`;
+}
+
+async function postStandingsScreenshot(env, game, captureStandings) {
+  // Game results are already saved in D1; report screenshot/Discord failures without failing the save.
+  try {
+    const image = await captureStandings(env.BROWSER, env.PUBLIC_SITE_URL);
+    const discord = createDiscordClient(env);
+    await discord.postImage(env.DISCORD_LEADERBOARD_CHANNEL_ID, {
+      content: formatStandingsCaption(game, env.PUBLIC_SITE_URL),
+      filename: `standings-game-${game}.png`,
+      image,
+    });
+    return { posted: true };
+  } catch (err) {
+    console.error('[worker] Failed to post standings screenshot:', {
+      game,
+      status: err?.status,
+      message: err?.message,
+      body: err?.body,
+    });
+    return {
+      posted: false,
+      error: err instanceof Error && err.message ? err.message : 'Unknown error',
+    };
+  }
 }
 
 function epicFailureResponse(err) {
@@ -161,7 +203,7 @@ function epicFailureResponse(err) {
   });
 }
 
-async function handleApiRequest(request, env, url) {
+async function handleApiRequest(request, env, url, captureStandings) {
   const db = createDb(env.DB);
   const { pathname } = url;
   const { method } = request;
@@ -396,6 +438,48 @@ async function handleApiRequest(request, env, url) {
     return jsonResponse(405, { error: 'Method Not Allowed' });
   }
 
+  if (pathname === '/api/admin/lobby') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    if (method !== 'POST') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+
+    let body;
+    try {
+      body = await readJsonBody(request);
+    } catch (err) {
+      return jsonResponse(err.status || 400, { error: err.message });
+    }
+
+    const check = validateLobbyPost(body);
+    if (!check.ok) {
+      return jsonResponse(check.status, { error: check.error });
+    }
+
+    const { game, code } = check.value;
+    const startUnix = Math.floor(Date.now() / 1000) + LOBBY_COUNTDOWN_SECONDS;
+    const content = formatLobbyMessage({
+      roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
+      game,
+      code,
+      startUnix,
+    });
+
+    const discord = createDiscordClient(env);
+    try {
+      await discord.postMessage(env.DISCORD_LOBBY_CHANNEL_ID, { content });
+    } catch (err) {
+      return discordFailureResponse(
+        err,
+        'Could not post to Discord right now. Try again in a minute.'
+      );
+    }
+
+    return jsonResponse(200, { ok: true, game, code, startUnix });
+  }
+
   if (pathname === '/api/admin/import') {
     if (!(await isAuthorized(request, env))) {
       return jsonResponse(401, { error: 'Unauthorized' });
@@ -467,32 +551,43 @@ async function handleApiRequest(request, env, url) {
     }
 
     await db.replaceGameResults(game, check.results);
-    return jsonResponse(200, { ok: true, game, saved: check.results.length });
+    const standings = await postStandingsScreenshot(env, game, captureStandings);
+    return jsonResponse(200, {
+      ok: true,
+      game,
+      saved: check.results.length,
+      standingsPosted: standings.posted,
+      ...(standings.error ? { standingsError: standings.error } : {}),
+    });
   }
 
   return jsonResponse(404, { error: 'Not Found' });
 }
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
+export function createWorker({ captureStandings = captureStandingsScreenshot } = {}) {
+  return {
+    async fetch(request, env) {
+      const url = new URL(request.url);
 
-    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-      try {
-        return await handleApiRequest(request, env, url);
-      } catch (err) {
-        console.error('[worker] Unhandled request error:', err);
-        return jsonResponse(500, { error: 'Internal Server Error' });
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        try {
+          return await handleApiRequest(request, env, url, captureStandings);
+        } catch (err) {
+          console.error('[worker] Unhandled request error:', err);
+          return jsonResponse(500, { error: 'Internal Server Error' });
+        }
       }
-    }
 
-    if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
-    }
+      if (env.ASSETS) {
+        return env.ASSETS.fetch(request);
+      }
 
-    return new Response('Not Found', {
-      status: 404,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
-  },
-};
+      return new Response('Not Found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    },
+  };
+}
+
+export default createWorker();

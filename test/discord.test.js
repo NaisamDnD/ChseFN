@@ -133,3 +133,92 @@ test('missing bot configuration throws DiscordError rather than passing silently
     (err) => err instanceof DiscordError && err.status === 500
   );
 });
+
+test('postMessage posts JSON to channel with allowed_mentions restricted to Participant role', async () => {
+  const calls = [];
+  const discord = createDiscord({
+    token: 'bot-secret-token',
+    guildId: '123',
+    roleId: '456',
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return jsonRes(200, { id: 'msg-1' });
+    },
+  });
+
+  await discord.postMessage('999', { content: '<@&456> Lobby open' });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://discord.com/api/v10/channels/999/messages');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bot bot-secret-token');
+  assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(calls[0].init.body), {
+    content: '<@&456> Lobby open',
+    allowed_mentions: { parse: [], roles: ['456'] },
+  });
+});
+
+test('postImage posts multipart FormData with payload_json and files[0] PNG', async () => {
+  const calls = [];
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const discord = createDiscord({
+    token: 'bot-secret-token',
+    guildId: '123',
+    roleId: '456',
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return jsonRes(200, { id: 'msg-2' });
+    },
+  });
+
+  await discord.postImage('888', {
+    content: 'Standings update',
+    filename: 'standings-game-1.png',
+    image: pngBytes,
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://discord.com/api/v10/channels/888/messages');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bot bot-secret-token');
+  assert.equal('Content-Type' in calls[0].init.headers, false);
+  assert.ok(calls[0].init.body instanceof FormData);
+
+  const payloadJson = calls[0].init.body.get('payload_json');
+  assert.deepEqual(JSON.parse(payloadJson), {
+    content: 'Standings update',
+    allowed_mentions: { parse: [] },
+  });
+
+  const file = calls[0].init.body.get('files[0]');
+  assert.equal(file.name, 'standings-game-1.png');
+  assert.equal(file.type, 'image/png');
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), pngBytes);
+});
+
+test('postMessage and postImage throw DiscordError on missing channel or API errors', async () => {
+  const discord = createDiscord({
+    token: 'tok',
+    guildId: '123',
+    roleId: '456',
+    fetch: async () => new Response('Forbidden', { status: 403 }),
+  });
+
+  await assert.rejects(
+    () => discord.postMessage('', { content: 'hi' }),
+    (err) => err instanceof DiscordError && err.status === 500
+  );
+  await assert.rejects(
+    () => discord.postImage('', { content: 'hi', filename: 'a.png', image: new Uint8Array([1]) }),
+    (err) => err instanceof DiscordError && err.status === 500
+  );
+  await assert.rejects(
+    () => discord.postMessage('999', { content: 'hi' }),
+    (err) => err instanceof DiscordError && err.status === 403
+  );
+  await assert.rejects(
+    () => discord.postImage('999', { content: 'hi', filename: 'a.png', image: new Uint8Array([1]) }),
+    (err) => err instanceof DiscordError && err.status === 403
+  );
+});
