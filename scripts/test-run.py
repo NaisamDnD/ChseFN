@@ -1,7 +1,14 @@
 """Full Kaani Cup rehearsal against the live site and Discord.
 
-Seeds 20 fake duos, posts a lobby code, plays 6 games (standings screenshot after each),
-announces the champions and MVP, then waits for you to check Discord and cleans everything up.
+Fills the free slots with fake duos, posts a lobby code, plays 6 games (standings screenshot
+after each), announces the champions and MVP, checks the lobby reminders arrived, then waits
+for you to check Discord and cleans everything up.
+
+Also covers teammates without Discord: every other fake duo has none, and the champion duo
+(which wins every game) is one of them, with its teammate as MVP. So the champion post should
+tag one player and name the other, and the MVP post should have no tag.
+
+Real teams stay registered, always place last with 0 kills, and are never deleted.
 
 Run from the repo root:  python scripts/test-run.py
 Needs ADMIN_PASSWORD and DISCORD_BOT_TOKEN in .dev.vars, and wrangler logged in.
@@ -14,12 +21,15 @@ import subprocess
 import time
 import urllib.request
 from pathlib import Path
+from datetime import datetime
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://chsefn.nrgnaisam.workers.dev"
 DISCORD = "https://discord.com/api/v10"
 BOT_USER_ID = "1580161611870634026"
 GAMES = 6
+MAX_TEAMS = 20
+REMINDERS = ["5 minutes left", "1 minute left", "is live"]
 TEAM_NAMES = [
     "Island Kings", "Reef Raiders", "Atoll Snipers", "Male Mavericks", "Lagoon Legends",
     "Coral Crushers", "Wave Riders", "Dhoni Squad", "Tuna Titans", "Sandbar Sharks",
@@ -63,23 +73,28 @@ def snowflake_now():
     return (int(time.time() * 1000) - 1420070400000) << 22
 
 
-def seed_teams():
+def seed_teams(count):
+    def teammate(i):
+        # Odd-numbered duos have no teammate Discord; team 1 is the champion.
+        return "NULL,NULL" if i % 2 else f"'test{i}b','{FAKE_ID_BASE + i * 2 + 1}'"
     rows = ",".join(
         f"('{name}','TestP{i}a','TestP{i}b','test{i}a','{FAKE_ID_BASE + i * 2}',"
-        f"'test{i}b','{FAKE_ID_BASE + i * 2 + 1}','2026-01-01T00:00:00Z')"
-        for i, name in enumerate(TEAM_NAMES, 1))
+        f"{teammate(i)},'2026-01-01T00:00:00Z')"
+        for i, name in enumerate(TEAM_NAMES[:count], 1))
     d1("INSERT INTO teams (name,player1,player2,discord1,discord1_id,discord2,discord2_id,created_at) VALUES " + rows)
 
 
-def play_games(teams, gap):
+def play_games(fake, real, gap):
     rng = random.Random()
+    champion, others = fake[0], fake[1:]
     for game in range(1, GAMES + 1):
-        order = rng.sample(teams, len(teams))
-        body = {"results": [{"teamId": t["id"], "placement": i + 1, "kills": rng.randint(0, 12)}
+        order = [champion] + rng.sample(others, len(others)) + real
+        body = {"results": [{"teamId": t["id"], "placement": i + 1,
+                             "kills": 0 if t in real else 12 if t is champion else rng.randint(0, 12)}
                             for i, t in enumerate(order)]}
         if game == GAMES:
             body["winnerSkins"] = ["Peely", "Jonesy The First"]
-            body["mvp"] = {"teamId": order[0]["id"], "player": 1, "skin": "Fishstick"}
+            body["mvp"] = {"teamId": champion["id"], "player": 2, "skin": "Fishstick"}
         print(f"Game {game}: {site(f'/api/admin/games/{game}', 'PUT', body)}")
         top = site("/api/leaderboard")["leaderboard"][:3]
         print("   top 3:", ", ".join(f"{r['name']} {r['points']}" for r in top))
@@ -88,8 +103,30 @@ def play_games(teams, gap):
             time.sleep(gap)
 
 
+def check_reminders(start_unix, since):
+    wait = start_unix + 90 - time.time()
+    if wait > 0:
+        print(f"Waiting {int(wait)}s for the lobby reminders (game goes live at "
+              f"{datetime.fromtimestamp(start_unix):%H:%M:%S})...")
+        time.sleep(wait)
+    posts = [m["content"] for m in discord(f"/channels/{CHANNELS[0]}/messages?limit=50&after={since}")
+             if m["author"]["id"] == BOT_USER_ID]
+    for reminder in REMINDERS:
+        print(f"   {'PASS' if any(reminder in p for p in posts) else 'FAIL'}  reminder '{reminder}'")
+
+
+def check_final_posts(since, champion):
+    posts = [m["content"] for m in discord(f"/channels/{CHANNELS[2]}/messages?limit=50&after={since}")
+             if m["author"]["id"] == BOT_USER_ID]
+    champ = next((p for p in posts if "Champions:" in p), "")
+    mvp = next((p for p in posts if "MVP:" in p), "")
+    print(f"   {'PASS' if champion['player2'] in champ and f'<@{champion['discord1Id']}>' in champ else 'FAIL'}"
+          "  champion post tags the signer and names the teammate")
+    print(f"   {'PASS' if mvp and '<@' not in mvp.replace('<@&', '') else 'FAIL'}  MVP post has no tag")
+
+
 def clean_up(since):
-    d1("DELETE FROM results; DELETE FROM teams WHERE discord1 LIKE 'test%'")
+    d1("DELETE FROM results; DELETE FROM scheduled_posts; DELETE FROM teams WHERE discord1 LIKE 'test%'")
     deleted = 0
     for channel in CHANNELS:
         for msg in discord(f"/channels/{channel}/messages?limit=50&after={since}"):
@@ -105,16 +142,22 @@ def main():
     parser.add_argument("--gap", type=int, default=70, help="seconds between games (default 70)")
     args = parser.parse_args()
 
-    if site("/api/admin/teams")["teams"]:
-        raise SystemExit("Teams are already registered. Refusing to run so real signups are never touched.")
+    existing = site("/api/admin/teams")
+    if existing["results"]:
+        raise SystemExit("Game results already exist. Refusing to run, because cleanup deletes all results.")
+    real = existing["teams"]
 
     since = snowflake_now()
     try:
-        seed_teams()
-        teams = site("/api/admin/teams")["teams"]
-        print(f"Seeded {len(teams)} fake teams.")
-        print("Lobby code:", site("/api/admin/lobby", "POST", {"game": 1, "code": "TESTRUN"}))
-        play_games(teams, args.gap)
+        seed_teams(MAX_TEAMS - len(real))
+        fake = [t for t in site("/api/admin/teams")["teams"] if t["discord1"].startswith("test")]
+        print(f"Seeded {len(fake)} fake teams alongside {len(real)} real team(s).")
+        lobby = site("/api/admin/lobby", "POST", {"game": 1, "code": "TESTRUN"})
+        print("Lobby code:", lobby)
+        play_games(fake, real, args.gap)
+        print("Checking the new features:")
+        check_final_posts(since, fake[0])
+        check_reminders(lobby["startUnix"], since)
         input("\nDone. Check Discord and the site, then press Enter to clean up... ")
     finally:
         clean_up(since)
