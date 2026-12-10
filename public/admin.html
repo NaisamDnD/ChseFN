@@ -73,6 +73,10 @@
           <svg aria-hidden="true"><use href="#ico-shield"/></svg>
           <span>Registered Teams</span>
         </a>
+        <a class="nav-item" href="#tickets-card">
+          <svg aria-hidden="true"><use href="#ico-crown"/></svg>
+          <span>Support Tickets</span>
+        </a>
 
         <div class="nav-group">Public Lobby</div>
         <a class="nav-item" href="/">
@@ -403,6 +407,22 @@
           </div>
           <div class="status-msg" id="teams-status" role="status" aria-live="polite"></div>
         </section>
+
+        <section class="panel" id="tickets-card" hidden>
+          <div class="panel-head">
+            <h2>Support Tickets</h2>
+            <span class="panel-meta">Discord Support Channel</span>
+          </div>
+          <div class="toolbar">
+            <p class="field" style="margin: 0; align-self: center; color: var(--fn-ink-soft);">Post the support ticket panel embed and reason picker to the Discord support channel.</p>
+            <div>
+              <button type="button" class="fn-btn fn-btn-blue" id="post-ticket-panel-btn">
+                <span>Post Ticket Panel</span>
+              </button>
+            </div>
+          </div>
+          <div class="status-msg" id="ticket-panel-status" role="status" aria-live="polite"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -430,6 +450,7 @@
     const hostCard = document.getElementById('host-card');
     const importCard = document.getElementById('import-card');
     const teamsCard = document.getElementById('teams-card');
+    const ticketsCard = document.getElementById('tickets-card');
     const logoutBtn = document.getElementById('logout-btn');
     const authForm = document.getElementById('auth-form');
     const passwordInput = document.getElementById('admin-password');
@@ -473,6 +494,8 @@
     const teamsHeading = document.getElementById('teams-heading');
     const teamsBody = document.getElementById('teams-body');
     const teamsStatus = document.getElementById('teams-status');
+    const postTicketPanelBtn = document.getElementById('post-ticket-panel-btn');
+    const ticketPanelStatus = document.getElementById('ticket-panel-status');
 
     const LOBBY_CODE_RE = /^[A-Za-z0-9_-]{3,32}$/;
 
@@ -540,6 +563,7 @@
       hostCard.hidden = !authenticated;
       importCard.hidden = !authenticated;
       teamsCard.hidden = !authenticated;
+      ticketsCard.hidden = !authenticated;
       logoutBtn.hidden = !authenticated;
     }
 
@@ -940,7 +964,25 @@
       setStatus(lobbyStatus, '');
       setStatus(gameStatus, '');
       setStatus(teamsStatus, '');
+      setStatus(ticketPanelStatus, '');
       poller.refresh();
+    });
+
+    postTicketPanelBtn.addEventListener('click', async () => {
+      const label = postTicketPanelBtn.querySelector('span');
+      postTicketPanelBtn.disabled = true;
+      if (label) label.textContent = 'Posting…';
+      setStatus(ticketPanelStatus, 'Posting ticket panel to Discord…');
+      try {
+        await api('/api/admin/ticket-panel', { method: 'POST' });
+        setStatus(ticketPanelStatus, 'Posted ticket panel to the support channel.', 'ok');
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        setStatus(ticketPanelStatus, err.message, 'err');
+      } finally {
+        if (label) label.textContent = 'Post Ticket Panel';
+        postTicketPanelBtn.disabled = false;
+      }
     });
 
     lobbyGameSelect.addEventListener('change', hideLobbyConfirm);

@@ -15,11 +15,29 @@ export function createDiscord({
   roleId,
   fetch: fetchFn = globalThis.fetch,
 } = {}) {
-  function assertConfigured() {
-    if (!token || !guildId || !roleId) {
+  function assertToken() {
+    if (!token) {
       throw new DiscordError('Discord bot configuration is incomplete', {
         status: 500,
-        body: 'Missing DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, or DISCORD_PARTICIPANT_ROLE_ID',
+        body: 'Missing DISCORD_BOT_TOKEN',
+      });
+    }
+  }
+
+  function assertGuild() {
+    if (!guildId) {
+      throw new DiscordError('Discord bot configuration is incomplete', {
+        status: 500,
+        body: 'Missing DISCORD_GUILD_ID',
+      });
+    }
+  }
+
+  function assertRole() {
+    if (!roleId) {
+      throw new DiscordError('Discord bot configuration is incomplete', {
+        status: 500,
+        body: 'Missing DISCORD_PARTICIPANT_ROLE_ID',
       });
     }
   }
@@ -33,28 +51,6 @@ export function createDiscord({
     }
   }
 
-  async function request(path, options = {}) {
-    assertConfigured();
-    const url = `${DISCORD_API_BASE}${path}`;
-    const headers = {
-      Authorization: `Bot ${token}`,
-      ...(options.headers || {}),
-    };
-
-    let res;
-    try {
-      res = await fetchFn(url, { ...options, headers });
-    } catch (err) {
-      throw new DiscordError('Discord network request failed', {
-        status: 0,
-        body: err instanceof Error ? err.message : String(err),
-        cause: err,
-      });
-    }
-
-    return res;
-  }
-
   async function readErrorBody(res) {
     try {
       return await res.text();
@@ -63,37 +59,125 @@ export function createDiscord({
     }
   }
 
+  async function request(
+    path,
+    {
+      method = 'GET',
+      headers,
+      body,
+      auth = true,
+      action = 'request',
+      allow404 = false,
+      parseJson = false,
+    } = {}
+  ) {
+    if (auth) assertToken();
+    const url = `${DISCORD_API_BASE}${path}`;
+    const reqHeaders = {
+      ...(auth ? { Authorization: `Bot ${token}` } : {}),
+      ...(headers || {}),
+    };
+
+    let res;
+    try {
+      res = await fetchFn(url, {
+        method,
+        headers: reqHeaders,
+        ...(body !== undefined ? { body } : {}),
+      });
+    } catch (err) {
+      throw new DiscordError('Discord network request failed', {
+        status: 0,
+        body: err instanceof Error ? err.message : String(err),
+        cause: err,
+      });
+    }
+
+    if (allow404 && res.status === 404) {
+      return null;
+    }
+
+    if (!res.ok) {
+      const errBody = await readErrorBody(res);
+      throw new DiscordError(`Discord ${action} failed (${res.status})`, {
+        status: res.status,
+        body: errBody,
+      });
+    }
+
+    if (!parseJson || res.status === 204) {
+      return null;
+    }
+
+    try {
+      return await res.json();
+    } catch (err) {
+      throw new DiscordError(`Discord ${action} returned invalid JSON`, {
+        status: res.status,
+        body: '',
+        cause: err,
+      });
+    }
+  }
+
+  function buildMessagePayload({ content, embeds, components, allowed_mentions }, defaultMentions) {
+    const payload = {};
+    if (content !== undefined) payload.content = content;
+    if (embeds !== undefined) payload.embeds = embeds;
+    if (components !== undefined) payload.components = components;
+    payload.allowed_mentions =
+      allowed_mentions !== undefined ? allowed_mentions : defaultMentions;
+    return payload;
+  }
+
+  async function postMultipart(
+    channelId,
+    {
+      content,
+      embeds,
+      components,
+      allowed_mentions,
+      filename,
+      data,
+      contentType,
+      action,
+      defaultMentions,
+    }
+  ) {
+    assertChannelId(channelId);
+    const form = new FormData();
+    form.append(
+      'payload_json',
+      JSON.stringify(
+        buildMessagePayload(
+          { content, embeds, components, allowed_mentions },
+          defaultMentions
+        )
+      )
+    );
+    form.append('files[0]', new Blob([data], { type: contentType }), filename);
+
+    return request(`/channels/${encodeURIComponent(channelId)}/messages`, {
+      method: 'POST',
+      body: form,
+      action,
+      parseJson: true,
+    });
+  }
+
   return {
     async findMember(username) {
+      assertGuild();
       const normalized = String(username).trim().replace(/^@/, '').toLowerCase();
       const qs = new URLSearchParams({ query: normalized, limit: '100' });
-      const res = await request(
+      const members = await request(
         `/guilds/${encodeURIComponent(guildId)}/members/search?${qs.toString()}`,
-        { method: 'GET' }
+        { method: 'GET', action: 'member search', parseJson: true }
       );
-
-      if (!res.ok) {
-        const body = await readErrorBody(res);
-        throw new DiscordError(`Discord member search failed (${res.status})`, {
-          status: res.status,
-          body,
-        });
-      }
-
-      let members;
-      try {
-        members = await res.json();
-      } catch (err) {
-        throw new DiscordError('Discord member search returned invalid JSON', {
-          status: res.status,
-          body: '',
-          cause: err,
-        });
-      }
 
       if (!Array.isArray(members)) {
         throw new DiscordError('Discord member search returned unexpected payload', {
-          status: res.status,
+          status: 200,
           body: JSON.stringify(members),
         });
       }
@@ -115,89 +199,148 @@ export function createDiscord({
     },
 
     async addRole(userId) {
-      const res = await request(
+      assertGuild();
+      assertRole();
+      await request(
         `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
-        { method: 'PUT' }
+        { method: 'PUT', action: 'add role' }
       );
-
-      if (!res.ok) {
-        const body = await readErrorBody(res);
-        throw new DiscordError(`Discord add role failed (${res.status})`, {
-          status: res.status,
-          body,
-        });
-      }
     },
 
     async removeRole(userId) {
-      const res = await request(
+      assertGuild();
+      assertRole();
+      await request(
         `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
-        { method: 'DELETE' }
+        { method: 'DELETE', action: 'remove role', allow404: true }
       );
-
-      if (res.status === 404) {
-        return;
-      }
-
-      if (!res.ok) {
-        const body = await readErrorBody(res);
-        throw new DiscordError(`Discord remove role failed (${res.status})`, {
-          status: res.status,
-          body,
-        });
-      }
     },
 
-    async postMessage(channelId, { content }) {
+    async postMessage(channelId, { content, embeds, components, allowed_mentions } = {}) {
       assertChannelId(channelId);
-      const res = await request(
-        `/channels/${encodeURIComponent(channelId)}/messages`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            content,
-            allowed_mentions: { parse: [], roles: [roleId] },
-          }),
-        }
+      const defaultMentions = roleId ? { parse: [], roles: [roleId] } : { parse: [] };
+      const payload = buildMessagePayload(
+        { content, embeds, components, allowed_mentions },
+        defaultMentions
       );
+      return request(`/channels/${encodeURIComponent(channelId)}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        action: 'post message',
+        parseJson: true,
+      });
+    },
 
-      if (!res.ok) {
-        const body = await readErrorBody(res);
-        throw new DiscordError(`Discord post message failed (${res.status})`, {
-          status: res.status,
-          body,
-        });
-      }
+    async postFile(
+      channelId,
+      {
+        content,
+        embeds,
+        components,
+        allowed_mentions,
+        filename,
+        data,
+        contentType = 'text/plain; charset=utf-8',
+      } = {}
+    ) {
+      return postMultipart(channelId, {
+        content,
+        embeds,
+        components,
+        allowed_mentions,
+        filename,
+        data,
+        contentType,
+        action: 'post file',
+        defaultMentions: { parse: [] },
+      });
     },
 
     async postImage(channelId, { content, filename, image }) {
-      assertChannelId(channelId);
-      const form = new FormData();
-      form.append(
-        'payload_json',
-        JSON.stringify({
-          content,
-          allowed_mentions: { parse: ['users'], roles: [roleId] },
-        })
-      );
-      form.append('files[0]', new Blob([image], { type: 'image/png' }), filename);
+      const defaultMentions = roleId
+        ? { parse: ['users'], roles: [roleId] }
+        : { parse: ['users'] };
+      return postMultipart(channelId, {
+        content,
+        filename,
+        data: image,
+        contentType: 'image/png',
+        action: 'post image',
+        defaultMentions,
+      });
+    },
 
-      const res = await request(
-        `/channels/${encodeURIComponent(channelId)}/messages`,
-        {
-          method: 'POST',
-          body: form,
-        }
-      );
-
-      if (!res.ok) {
-        const body = await readErrorBody(res);
-        throw new DiscordError(`Discord post image failed (${res.status})`, {
-          status: res.status,
-          body,
+    async listChannels() {
+      assertGuild();
+      const channels = await request(`/guilds/${encodeURIComponent(guildId)}/channels`, {
+        method: 'GET',
+        action: 'list channels',
+        parseJson: true,
+      });
+      if (!Array.isArray(channels)) {
+        throw new DiscordError('Discord list channels returned unexpected payload', {
+          status: 200,
+          body: JSON.stringify(channels),
         });
       }
+      return channels;
+    },
+
+    async createChannel(payload) {
+      assertGuild();
+      return request(`/guilds/${encodeURIComponent(guildId)}/channels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        action: 'create channel',
+        parseJson: true,
+      });
+    },
+
+    async listMessages(channelId, { limit = 100, before } = {}) {
+      assertChannelId(channelId);
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (before) qs.set('before', String(before));
+      const messages = await request(
+        `/channels/${encodeURIComponent(channelId)}/messages?${qs.toString()}`,
+        { method: 'GET', action: 'list messages', parseJson: true }
+      );
+      if (!Array.isArray(messages)) {
+        throw new DiscordError('Discord list messages returned unexpected payload', {
+          status: 200,
+          body: JSON.stringify(messages),
+        });
+      }
+      return messages;
+    },
+
+    async deleteChannel(channelId) {
+      assertChannelId(channelId);
+      await request(`/channels/${encodeURIComponent(channelId)}`, {
+        method: 'DELETE',
+        action: 'delete channel',
+      });
+    },
+
+    async editInteractionResponse(applicationId, interactionToken, payload) {
+      if (!applicationId || !interactionToken) {
+        throw new DiscordError('Discord interaction configuration is incomplete', {
+          status: 500,
+          body: 'Missing applicationId or interactionToken',
+        });
+      }
+      return request(
+        `/webhooks/${encodeURIComponent(applicationId)}/${encodeURIComponent(interactionToken)}/messages/@original`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          auth: false,
+          action: 'edit interaction response',
+          parseJson: true,
+        }
+      );
     },
   };
 }

@@ -7,6 +7,11 @@ import { RULES } from './rules.js';
 import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
 import {
+  buildTicketPanelPayload,
+  handleTicketInteraction,
+  verifyDiscordSignature,
+} from './tickets.js';
+import {
   validateDiscordMembers,
   validateEpicName,
   validateEpicPlayers,
@@ -16,6 +21,7 @@ import {
 } from './validation.js';
 
 const MAX_BODY_BYTES = 16 * 1024;
+const MAX_INTERACTION_BYTES = 256 * 1024;
 const MAX_IMPORT_BYTES = 1024 * 1024;
 const LOBBY_COUNTDOWN_SECONDS = 10 * 60;
 
@@ -63,7 +69,7 @@ function jsonResponse(status, data) {
   });
 }
 
-async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
+async function readRawBody(request, maxBytes = MAX_BODY_BYTES) {
   const contentLength = request.headers.get('content-length');
   if (
     contentLength !== null &&
@@ -76,9 +82,7 @@ async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   }
 
   if (!request.body) {
-    const err = new Error('Invalid JSON body');
-    err.status = 400;
-    throw err;
+    return '';
   }
 
   const reader = request.body.getReader();
@@ -108,7 +112,17 @@ async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
     offset += chunk.byteLength;
   }
 
-  const raw = textDecoder.decode(combined);
+  return textDecoder.decode(combined);
+}
+
+async function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
+  if (!request.body) {
+    const err = new Error('Invalid JSON body');
+    err.status = 400;
+    throw err;
+  }
+
+  const raw = await readRawBody(request, maxBytes);
   try {
     return JSON.parse(raw);
   } catch {
@@ -361,10 +375,72 @@ function epicFailureResponse(
   return jsonResponse(503, { error: message });
 }
 
-async function handleApiRequest(request, env, url, captureScreenshots) {
-  const db = createDb(env.DB);
+async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
   const { pathname } = url;
   const { method } = request;
+
+  if (pathname === '/api/discord/interactions') {
+    if (method !== 'POST') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+
+    let rawBody;
+    try {
+      rawBody = await readRawBody(request, MAX_INTERACTION_BYTES);
+    } catch (err) {
+      return jsonResponse(err.status || 400, { error: err.message });
+    }
+
+    const valid = await verifyDiscordSignature({
+      publicKey: env.DISCORD_PUBLIC_KEY,
+      signature: request.headers.get('x-signature-ed25519'),
+      timestamp: request.headers.get('x-signature-timestamp'),
+      rawBody,
+    });
+    if (!valid) {
+      return jsonResponse(401, { error: 'Invalid request signature' });
+    }
+
+    let interaction;
+    try {
+      interaction = JSON.parse(rawBody);
+    } catch {
+      return jsonResponse(400, { error: 'Invalid JSON body' });
+    }
+
+    const payload = handleTicketInteraction(interaction, {
+      discord: createDiscordClient(env),
+      env,
+      ctx,
+    });
+    return jsonResponse(200, payload);
+  }
+
+  if (pathname === '/api/admin/ticket-panel') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    if (method !== 'POST') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+
+    const discord = createDiscordClient(env);
+    try {
+      await discord.postMessage(
+        env.DISCORD_SUPPORT_CHANNEL_ID,
+        buildTicketPanelPayload()
+      );
+    } catch (err) {
+      return discordFailureResponse(
+        err,
+        'Could not post to Discord right now. Try again in a minute.'
+      );
+    }
+
+    return jsonResponse(200, { ok: true });
+  }
+
+  const db = createDb(env.DB);
 
   if (pathname === '/api/teams') {
     if (method !== 'GET') {
@@ -784,12 +860,12 @@ async function handleApiRequest(request, env, url, captureScreenshots) {
 
 export function createWorker({ captureScreenshots = captureGameScreenshots } = {}) {
   return {
-    async fetch(request, env) {
+    async fetch(request, env, ctx) {
       const url = new URL(request.url);
 
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
         try {
-          return await handleApiRequest(request, env, url, captureScreenshots);
+          return await handleApiRequest(request, env, ctx, url, captureScreenshots);
         } catch (err) {
           console.error('[worker] Unhandled request error:', err);
           return jsonResponse(500, { error: 'Internal Server Error' });

@@ -37,6 +37,11 @@ npm test
 | `DISCORD_LOBBY_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#lobby-codes` channel ID where custom matchmaking codes are posted. |
 | `DISCORD_LEADERBOARD_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#leaderboard` channel ID where standings screenshots are posted after each saved game. |
 | `DISCORD_ANNOUNCEMENTS_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#announcements` channel ID where the final champion summary and winner card image are posted after the final game. |
+| `DISCORD_PUBLIC_KEY` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Discord application's Ed25519 Public Key (from Developer Portal → **General Information**) used to verify HTTP interactions on `POST /api/discord/interactions`. |
+| `DISCORD_STAFF_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Staff role ID granted access to opened support tickets and allowed to close tickets. |
+| `DISCORD_TICKETS_CATEGORY_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Discord category channel ID under which support ticket text channels are created. |
+| `DISCORD_TICKET_LOGS_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the channel ID where plain-text transcripts (`transcript-<channel>.txt`) are archived when tickets are closed. |
+| `DISCORD_SUPPORT_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the support channel ID where `POST /api/admin/ticket-panel` (the **Post Ticket Panel** button in `/admin`) posts the ticket panel message. |
 | `PUBLIC_SITE_URL` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the public site URL (`https://kaanifn.pages.dev`) rendered for leaderboard screenshots and linked in captions. |
 | `BROWSER` (Browser Rendering binding) | Yes | Cloudflare Browser Rendering binding configured in `wrangler.jsonc` (`browser`) used via `@cloudflare/puppeteer` to capture `#standings` and final winner card screenshots. |
 | `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |
@@ -49,12 +54,21 @@ npm test
 3. Under **Bot → Privileged Gateway Intents**, enable **Server Members Intent** and save changes.
 4. Go to **OAuth2 → URL Generator**:
    - Under **Scopes**, check **`bot`**.
-   - Under **Bot Permissions**, check **`Manage Roles`**.
+   - Under **Bot Permissions**, check **`Manage Roles`**, **`Manage Channels`**, **`View Channels`**, **`Send Messages`**, **`Read Message History`**, **`Attach Files`**, and **`Embed Links`**.
    - Open the generated URL and invite the bot to your tournament Discord server.
 5. In your Discord server settings (**Roles**):
    - Create a **`Participant`** role (or use an existing one) and copy its Role ID (enable Discord Developer Mode → right-click role → **Copy Role ID**).
    - Drag the bot's own role **above** the `Participant` role in the role list so Discord allows the bot to assign and remove it.
-6. Set the role ID in `wrangler.jsonc` under `vars.DISCORD_PARTICIPANT_ROLE_ID` and upload the bot token secret:
+6. Configure HTTP Interactions for support tickets:
+   - In the Discord Developer Portal under **General Information**, copy the **Public Key** into `wrangler.jsonc` under `vars.DISCORD_PUBLIC_KEY`.
+   - Set `vars.DISCORD_STAFF_ROLE_ID`, `vars.DISCORD_TICKETS_CATEGORY_ID`, `vars.DISCORD_TICKET_LOGS_CHANNEL_ID`, and `vars.DISCORD_SUPPORT_CHANNEL_ID` in `wrangler.jsonc` and deploy the Worker.
+   - In the Discord Developer Portal under **General Information → Interactions Endpoint URL**, set:
+     ```
+     https://chsefn.nrgnaisam.workers.dev/api/discord/interactions
+     ```
+     and click **Save Changes** (Discord sends a signed `PING` request to verify the endpoint).
+   - Open `/admin` and click **Post Ticket Panel** under **Support Tickets** to post the ticket panel embed and reason picker to your support channel.
+7. Set `vars.DISCORD_PARTICIPANT_ROLE_ID` in `wrangler.jsonc` and upload the bot token secret:
    ```bash
    npx wrangler secret put DISCORD_BOT_TOKEN
    ```
