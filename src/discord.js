@@ -334,6 +334,24 @@ export function createDiscord({
       return messages;
     },
 
+    async deleteMessages(channelId, messageIds) {
+      assertChannelId(channelId);
+      const path = `/channels/${encodeURIComponent(channelId)}/messages`;
+      if (messageIds.length === 1) {
+        await request(`${path}/${encodeURIComponent(messageIds[0])}`, {
+          method: 'DELETE',
+          action: 'delete message',
+        });
+      } else if (messageIds.length > 1) {
+        await request(`${path}/bulk-delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: messageIds }),
+          action: 'bulk delete messages',
+        });
+      }
+    },
+
     async deleteChannel(channelId) {
       assertChannelId(channelId);
       await request(`/channels/${encodeURIComponent(channelId)}`, {

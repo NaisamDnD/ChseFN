@@ -110,3 +110,13 @@ cd pages-proxy && npx wrangler pages deploy --branch main
    - Player names are matched automatically (including Unicode/Cyrillic look-alikes), bot-only teams are dropped, and any unmatched rows or missing registered teams are highlighted for review.
    - Fix any unmatched team dropdowns or missing placements (and on the final game, enter the winning duo's two Fortnite outfit names), then click **Save Game**. The live leaderboard at `/` updates automatically, and the Worker captures a screenshot of `#standings` via Browser Rendering and posts it to `#leaderboard` pinging `@Participant`; on the final game it also renders a winner card in the same browser session and posts the champion announcement to `#announcements` (if capturing or posting fails, the game save still succeeds and `/admin` shows the error).
 6. **Manual entry fallback:** If a replay file is missing or corrupted, click **Manual Entry** on `/admin` to fill the same table with all registered teams and enter placements and kills by hand.
+
+## Slash Commands
+
+`/purge amount [user]` deletes up to 100 recent messages in the current channel (only messages under 14 days old, a Discord limit). Only members with Manage Messages or Administrator can use it. The command definition is `PURGE_COMMAND` in `src/purge.js`; after changing it, re-register it for the server:
+
+```sh
+node --input-type=module -e "import {PURGE_COMMAND} from './src/purge.js'; console.log(JSON.stringify(PURGE_COMMAND))" > purge.json
+curl -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: application/json" --data-binary @purge.json \
+  https://discord.com/api/v10/applications/1580161611870634026/guilds/1566742218893566064/commands
+```

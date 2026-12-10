@@ -2,6 +2,7 @@ const textEncoder = new TextEncoder();
 
 export const INTERACTION_TYPE = {
   PING: 1,
+  APPLICATION_COMMAND: 2,
   MESSAGE_COMPONENT: 3,
 };
 

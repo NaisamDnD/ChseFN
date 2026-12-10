@@ -6,9 +6,11 @@ import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
+import { handlePurgeCommand } from './purge.js';
 import {
   buildTicketPanelPayload,
   handleTicketInteraction,
+  INTERACTION_TYPE,
   verifyDiscordSignature,
 } from './tickets.js';
 import {
@@ -408,11 +410,12 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       return jsonResponse(400, { error: 'Invalid JSON body' });
     }
 
-    const payload = handleTicketInteraction(interaction, {
-      discord: createDiscordClient(env),
-      env,
-      ctx,
-    });
+    const deps = { discord: createDiscordClient(env), env, ctx };
+    // /purge is the only slash command; every other interaction is a ticket button or menu.
+    const payload =
+      interaction.type === INTERACTION_TYPE.APPLICATION_COMMAND
+        ? handlePurgeCommand(interaction, deps)
+        : handleTicketInteraction(interaction, deps);
     return jsonResponse(200, payload);
   }
 
