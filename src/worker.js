@@ -199,7 +199,7 @@ function formatAnnouncementMessage({ roleId, rows, championTeam, siteUrl }) {
     `<@&${roleId}> 🏆 **The Kaani Cup is over — thank you all for playing!**`,
     `Huge thanks to all ${teamsWithResults} duos who dropped in for ${RULES.games} games of Reload. You made it a great night.`,
     '',
-    `👑 **Champions: ${first.name}** — ${[championTeam.discord1Id, championTeam.discord2Id].filter(Boolean).map((id) => `<@${id}>`).join(' & ')} · ${first.points} pts, ${first.wins} Victory Royale${first.wins === 1 ? '' : 's'}, ${first.kills} eliminations`,
+    `👑 **Champions: ${first.name}** — <@${championTeam.discord1Id}> & ${championTeam.discord2Id ? `<@${championTeam.discord2Id}>` : championTeam.player2} · ${first.points} pts, ${first.wins} Victory Royale${first.wins === 1 ? '' : 's'}, ${first.kills} eliminations`,
   ];
 
   if (rows[1]) {
