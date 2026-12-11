@@ -6,3 +6,5 @@ node_modules
 .dev.vars
 .wrangler/
 .taste-skill/
+tools/replay-reader/bin/
+tools/replay-reader/obj/

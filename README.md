@@ -106,6 +106,7 @@ cd pages-proxy && npx wrangler pages deploy --branch main
 3. **Record each Reload custom lobby:** Make sure **Record Replays** is enabled in Fortnite settings for the host/recorder.
    - **Important recording tip:** The recorder **must stay in the match until it completely finishes**. Getting eliminated early and spectating until the Victory Royale screen is completely fine — leaving back to the lobby early causes FNPR to export placements as `"-"` (incomplete recording).
 4. **Export HTML with FNPR:** After each game, upload the `.replay` file to [fnpr.site](https://fnpr.site) and download the HTML report.
+   - **If FNPR is down or stuck:** run `kaani-replay.exe` instead (see "Local replay reader" below). It writes the same HTML report to your Downloads folder in a second or two.
 5. **Import, review, and save:** Open `/admin`, select the game (1–6), and upload the FNPR `.html` file.
    - Player names are matched automatically (including Unicode/Cyrillic look-alikes), bot-only teams are dropped, and any unmatched rows or missing registered teams are highlighted for review.
    - Fix any unmatched team dropdowns or missing placements (and on the final game, enter the winning duo's two Fortnite outfit names), then click **Save Game**. The live leaderboard at `/` updates automatically, and the Worker captures a screenshot of `#standings` via Browser Rendering and posts it to `#leaderboard` pinging `@Participant`; on the final game it also renders a winner card in the same browser session and posts the champion announcement to `#announcements` (if capturing or posting fails, the game save still succeeds and `/admin` shows the error).
@@ -120,3 +121,17 @@ node --input-type=module -e "import {PURGE_COMMAND} from './src/purge.js'; conso
 curl -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: application/json" --data-binary @purge.json \
   https://discord.com/api/v10/applications/1580161611870634026/guilds/1566742218893566064/commands
 ```
+
+
+## Local replay reader
+
+`tools/replay-reader` is a small .NET app that reads a Fortnite `.replay` with [FortniteReplayReader](https://github.com/Shiqan/FortniteReplayDecompressor) (the library FNPR uses) and writes an FNPR-format HTML report, so the admin import accepts it unchanged.
+
+Build the double-click exe once (needs the .NET 11 SDK):
+
+```
+cd tools/replay-reader
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o bin/kaani-replay
+```
+
+Double-click `bin/kaani-replay/kaani-replay.exe` after a game: it reads the newest replay in `%LOCALAPPDATA%\FortniteGame\Saved\Demos` and saves `<replay name>.html` to Downloads. To read a specific file, run `kaani-replay.exe path	o\game.replay`. If Epic changes the replay format, update the `FortniteReplayReader` version in `replay-reader.csproj` and rebuild.
