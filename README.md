@@ -134,4 +134,4 @@ cd tools/replay-reader
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o bin/kaani-replay
 ```
 
-Double-click `bin/kaani-replay/kaani-replay.exe` after a game: it reads the newest replay in `%LOCALAPPDATA%\FortniteGame\Saved\Demos` and saves `<replay name>.html` to Downloads. To read a specific file, run `kaani-replay.exe path	o\game.replay`. If Epic changes the replay format, update the `FortniteReplayReader` version in `replay-reader.csproj` and rebuild.
+Double-click `bin/kaani-replay/kaani-replay.exe` after a game: it reads the newest replay in `%LOCALAPPDATA%\FortniteGame\Saved\Demos` and saves `<replay name>.html` to Downloads. To read a specific file, run `kaani-replay.exe C:\path\to\game.replay`. If Epic changes the replay format, update the `FortniteReplayReader` version in `replay-reader.csproj` and rebuild.
