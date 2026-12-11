@@ -809,6 +809,12 @@ select {
   transform: skewX(-10deg);
 }
 
+.info-chip-prize {
+  border-color: var(--rarity-legendary-border);
+  border-bottom-color: var(--fn-yellow);
+  color: var(--fn-yellow);
+}
+
 .info-chip > * {
   transform: skewX(10deg);
 }
