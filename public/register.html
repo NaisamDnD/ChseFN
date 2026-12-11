@@ -201,6 +201,7 @@
               </button>
             </div>
             <p class="field-hint form-legal">By registering, both players agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
+            <p class="field-hint form-legal">Need to cancel? Type <b>/withdraw</b> in the Kaani Cup Discord before Game 1, or open a ticket in #support.</p>
           </form>
           <div class="status-msg" id="register-status" role="status" aria-live="polite"></div>
         </section>
@@ -728,7 +729,7 @@
         form.reset();
         resetEpicState(epicSlots.player1);
         resetEpicState(epicSlots.player2);
-        setStatus(`Registered "${data.team.name}" successfully.`, 'ok');
+        setStatus(`Registered "${data.team.name}" successfully. If you need to cancel later, type /withdraw in the Discord.`, 'ok');
         await poller.refresh();
       } catch {
         setStatus('Network error while registering. Please try again.', 'err');

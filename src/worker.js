@@ -7,6 +7,7 @@ import { RULES } from './rules.js';
 import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
 import { handlePurgeCommand } from './purge.js';
+import { handleWithdrawInteraction, isWithdrawButton, removeTeam } from './withdraw.js';
 import {
   buildTicketPanelPayload,
   handleTicketInteraction,
@@ -420,12 +421,14 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       return jsonResponse(400, { error: 'Invalid JSON body' });
     }
 
-    const deps = { discord: createDiscordClient(env), env, ctx };
-    // /purge is the only slash command; every other interaction is a ticket button or menu.
+    const deps = { discord: createDiscordClient(env), db: createDb(env.DB), env, ctx };
+    const isCommand = interaction.type === INTERACTION_TYPE.APPLICATION_COMMAND;
     const payload =
-      interaction.type === INTERACTION_TYPE.APPLICATION_COMMAND
+      isCommand && interaction.data?.name === 'purge'
         ? handlePurgeCommand(interaction, deps)
-        : handleTicketInteraction(interaction, deps);
+        : isCommand || isWithdrawButton(interaction)
+          ? handleWithdrawInteraction(interaction, deps)
+          : handleTicketInteraction(interaction, deps);
     return jsonResponse(200, payload);
   }
 
@@ -658,16 +661,12 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
         return jsonResponse(404, { error: 'Team not found' });
       }
 
-      const discord = createDiscordClient(env);
+      let deleted;
       try {
-        await Promise.all(
-          [team.discord1Id, team.discord2Id].filter(Boolean).map((id) => discord.removeRole(id))
-        );
+        deleted = await removeTeam(team, { db, discord: createDiscordClient(env) });
       } catch (err) {
         return discordFailureResponse(err);
       }
-
-      const deleted = await db.deleteTeam(id);
       if (!deleted) {
         return jsonResponse(404, { error: 'Team not found' });
       }

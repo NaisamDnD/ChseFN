@@ -122,6 +122,8 @@ curl -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: applic
   https://discord.com/api/v10/applications/1580161611870634026/guilds/1566742218893566064/commands
 ```
 
+`/withdraw` lets a registered player cancel their own team's registration before any results are saved. It asks for confirmation, removes the Participant role from the listed players, and logs the withdrawal in the ticket-logs channel. The definition is `WITHDRAW_COMMAND` in `src/withdraw.js`; register it the same way as `/purge`.
+
 
 ## Local replay reader
 
