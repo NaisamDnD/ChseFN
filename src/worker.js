@@ -151,6 +151,7 @@ function createDiscordClient(env) {
     token: env.DISCORD_BOT_TOKEN,
     guildId: env.DISCORD_GUILD_ID,
     roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
+    reserveRoleId: env.DISCORD_RESERVE_ROLE_ID,
     fetch: globalThis.fetch,
   });
 }
@@ -462,11 +463,13 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
     if (method !== 'GET') {
       return jsonResponse(405, { error: 'Method Not Allowed' });
     }
-    const teams = (await db.listTeams()).map(publicTeam);
+    const [teams, reserves] = await Promise.all([db.listTeams(), db.listReserves()]);
     return jsonResponse(200, {
-      teams,
+      teams: teams.map(publicTeam),
       count: teams.length,
       maxTeams: RULES.maxTeams,
+      reserves: reserves.map(publicTeam),
+      maxReserves: RULES.maxReserves,
     });
   }
 
@@ -508,11 +511,12 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       return jsonResponse(err.status || 400, { error: err.message });
     }
 
-    const existingTeams = await db.listTeams();
+    const existingTeams = [...(await db.listTeams()), ...(await db.listReserves())];
     const check = validateRegistration(body, existingTeams);
     if (!check.ok) {
       return jsonResponse(check.status, { error: check.error });
     }
+    const { reserve } = check.value;
 
     const epic = createEpicClient(env);
     const discord = createDiscordClient(env);
@@ -576,12 +580,12 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
     }
 
     const memberIds = [member1.id, member2?.id].filter(Boolean);
-    const roleResults = await Promise.allSettled(memberIds.map((id) => discord.addRole(id)));
+    const roleResults = await Promise.allSettled(memberIds.map((id) => discord.addRole(id, { reserve })));
     const addedIds = memberIds.filter((_, i) => roleResults[i].status === 'fulfilled');
     const failedRole = roleResults.find((r) => r.status === 'rejected');
     if (failedRole) {
       if (addedIds.length > 0) {
-        await Promise.allSettled(addedIds.map((id) => discord.removeRole(id)));
+        await Promise.allSettled(addedIds.map((id) => discord.removeRole(id, { reserve })));
       }
       return discordFailureResponse(failedRole.reason);
     }
@@ -596,21 +600,23 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
         discord1Id: member1.id,
         discord2: member2?.username ?? null,
         discord2Id: member2?.id ?? null,
+        reserve,
       });
     } catch (err) {
-      await Promise.allSettled(memberIds.map((id) => discord.removeRole(id)));
+      await Promise.allSettled(memberIds.map((id) => discord.removeRole(id, { reserve })));
       throw err;
     }
 
-    return jsonResponse(201, { team: publicTeam(created) });
+    return jsonResponse(201, { team: publicTeam(created), reserve });
   }
 
   if (pathname === '/api/leaderboard') {
     if (method !== 'GET') {
       return jsonResponse(405, { error: 'Method Not Allowed' });
     }
-    const [rawTeams, results] = await Promise.all([
+    const [rawTeams, reserves, results] = await Promise.all([
       db.listTeams(),
+      db.listReserves(),
       db.listResults(),
     ]);
     const teams = rawTeams.map(publicTeam);
@@ -619,6 +625,8 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       teams,
       teamCount: teams.length,
       maxTeams: RULES.maxTeams,
+      reserves: reserves.map(publicTeam),
+      maxReserves: RULES.maxReserves,
       games: RULES.games,
       mode: RULES.mode,
       placementPoints: RULES.placementPoints,
@@ -634,12 +642,14 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
     }
 
     if (method === 'GET') {
-      const [teams, results] = await Promise.all([
+      const [teams, reserves, results] = await Promise.all([
         db.listTeams(),
+        db.listReserves(),
         db.listResults(),
       ]);
       return jsonResponse(200, {
         teams,
+        reserves,
         results,
         games: RULES.games,
         maxTeams: RULES.maxTeams,
@@ -663,7 +673,7 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
 
       let deleted;
       try {
-        deleted = await removeTeam(team, { db, discord: createDiscordClient(env) });
+        deleted = await removeTeam(team, { db, discord: createDiscordClient(env), env });
       } catch (err) {
         return discordFailureResponse(err);
       }

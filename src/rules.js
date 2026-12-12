@@ -1,6 +1,8 @@
 export const RULES = Object.freeze({
   mode: 'Duos — Reload (Middle East)',
   maxTeams: 20,
+  // Duos that can wait for a slot once maxTeams is reached.
+  maxReserves: 5,
   games: 6,
   pointsPerKill: 2,
   // Kills past this in one game still count for stats and tie-breakers, but score no points.

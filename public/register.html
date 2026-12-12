@@ -153,9 +153,7 @@
 
           <div class="full-notice" id="full-notice" role="status" hidden>
             <strong>All 20 duo slots are filled.</strong>
-            <p class="small-copy">
-              Registration is closed. Join the <a class="text-link" data-discord-link href="https://discord.gg/A8E35Mv6HU">Discord</a> to hear if a slot opens up before Game 1.
-            </p>
+            <p class="small-copy" id="full-notice-copy"></p>
           </div>
 
           <form id="register-form" class="register-form">
@@ -331,6 +329,7 @@
     const slotsProgressFill = document.getElementById('slots-progress-fill');
     const rosterSummary = document.getElementById('roster-summary');
     const fullNotice = document.getElementById('full-notice');
+    const fullNoticeCopy = document.getElementById('full-notice-copy');
     const modeLabel = document.getElementById('mode-label');
 
     let isFull = false;
@@ -636,11 +635,17 @@
         rosterSummary.textContent = `${teams.length} registered, ${slotsLeft} open`;
       }
 
-      isFull = teams.length >= maxTeams;
-      fullNotice.hidden = !isFull;
+      const reserves = state.reserves ?? [];
+      const maxReserves = state.maxReserves ?? 0;
+      const slotsFull = teams.length >= maxTeams;
+      isFull = slotsFull && reserves.length >= maxReserves;
+      fullNotice.hidden = !slotsFull;
+      fullNoticeCopy.textContent = isFull
+        ? 'The waitlist is full too, so registration is closed. Keep an eye on the Discord in case that changes.'
+        : `You can still join the waitlist (${maxReserves - reserves.length} of ${maxReserves} spots left). If a duo drops out, the first team on the waitlist takes their slot and gets pinged in the Discord.`;
       setFormDisabled(isFull);
       if (submitBtnLabel) {
-        submitBtnLabel.textContent = isFull ? 'Tournament Full' : 'Register Team';
+        submitBtnLabel.textContent = isFull ? 'Registration Closed' : slotsFull ? 'Join Waitlist' : 'Register Team';
       }
 
       teamList.replaceChildren();
@@ -677,6 +682,18 @@
         slot.appendChild(el('span', 'roster-open-tag', 'Available'));
         teamList.appendChild(slot);
       }
+
+      reserves.forEach((team, idx) => {
+        const slot = el('div', 'roster-slot');
+        const left = el('div', 'roster-slot-left');
+        left.appendChild(el('span', 'roster-num', `W${idx + 1}`));
+        const nameDiv = el('div', 'team-name', team.name);
+        nameDiv.setAttribute('dir', 'auto');
+        left.appendChild(nameDiv);
+        slot.appendChild(left);
+        slot.appendChild(el('span', 'roster-open-tag', 'Waitlist'));
+        teamList.appendChild(slot);
+      });
     }
 
     form.addEventListener('submit', async (e) => {
@@ -729,7 +746,12 @@
         form.reset();
         resetEpicState(epicSlots.player1);
         resetEpicState(epicSlots.player2);
-        setStatus(`Registered "${data.team.name}" successfully. If you need to cancel later, type /withdraw in the Discord.`, 'ok');
+        setStatus(
+          data.reserve
+            ? `"${data.team.name}" is on the waitlist. If a slot opens up you'll be moved in and pinged in the Discord. To leave the waitlist, type /withdraw there.`
+            : `Registered "${data.team.name}" successfully. If you need to cancel later, type /withdraw in the Discord.`,
+          'ok'
+        );
         await poller.refresh();
       } catch {
         setStatus('Network error while registering. Please try again.', 'err');

@@ -30,6 +30,7 @@ test('validateRegistration accepts valid duo, trims fields, and normalizes Disco
     player2: 'OasisTwo',
     discord1: 'falcon.one',
     discord2: 'oasis_2',
+    reserve: false,
   });
 });
 
@@ -166,8 +167,15 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
   assert.equal(dupPlayer.ok, false);
   assert.equal(dupPlayer.status, 400);
 
-  // 409 when RULES.maxTeams reached
-  const full = Array.from({ length: RULES.maxTeams }, (_, i) => ({
+  // Past RULES.maxTeams a duo joins the waitlist, and 409 once that fills too.
+  const late = {
+    teamName: 'Waitlist',
+    player1: 'LateP1',
+    player2: 'LateP2',
+    discord1: 'late_one',
+    discord2: 'late_two',
+  };
+  const fakeTeam = (i, reserve) => ({
     id: i + 1,
     name: `Team ${i + 1}`,
     player1: `P1_${i + 1}`,
@@ -176,19 +184,19 @@ test('validateRegistration enforces field lengths, normalized duplicates, and te
     discord1Id: `1000${i + 1}`,
     discord2: `d2_${i + 1}`,
     discord2Id: `2000${i + 1}`,
-  }));
-  const capped = validateRegistration(
-    {
-      teamName: 'Waitlist',
-      player1: 'LateP1',
-      player2: 'LateP2',
-      discord1: 'late_one',
-      discord2: 'late_two',
-    },
-    full
-  );
+    reserve,
+  });
+  const full = Array.from({ length: RULES.maxTeams }, (_, i) => fakeTeam(i, false));
+  assert.equal(validateRegistration(late, full.slice(1)).value.reserve, false);
+  assert.equal(validateRegistration(late, full).value.reserve, true);
+  const waitlistFull = [
+    ...full,
+    ...Array.from({ length: RULES.maxReserves }, (_, i) => fakeTeam(RULES.maxTeams + i, true)),
+  ];
+  const capped = validateRegistration(late, waitlistFull);
   assert.equal(capped.ok, false);
   assert.equal(capped.status, 409);
+  assert.equal(validateRegistration(late, waitlistFull.slice(0, -1)).value.reserve, true);
 });
 
 test('validateDiscordMembers rejects duplicate Discord user IDs across existing teams', () => {

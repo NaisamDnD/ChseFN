@@ -68,6 +68,7 @@ export function normalizeDiscordUsername(value) {
   return cleaned.toLowerCase();
 }
 
+// existingTeams holds every registration, waitlisted ones included (reserve: true).
 export function validateRegistration(body, existingTeams) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { ok: false, status: 400, error: 'Body must be a JSON object' };
@@ -127,11 +128,13 @@ export function validateRegistration(body, existingTeams) {
     };
   }
 
-  if (existingTeams.length >= RULES.maxTeams) {
+  const reserveCount = existingTeams.filter((t) => t.reserve).length;
+  const reserve = existingTeams.length - reserveCount >= RULES.maxTeams;
+  if (reserve && reserveCount >= RULES.maxReserves) {
     return {
       ok: false,
       status: 409,
-      error: `Tournament is full (${RULES.maxTeams} teams max)`,
+      error: `The tournament and the waitlist are both full (${RULES.maxTeams} teams, ${RULES.maxReserves} reserves)`,
     };
   }
 
@@ -153,7 +156,7 @@ export function validateRegistration(body, existingTeams) {
 
   return {
     ok: true,
-    value: { name: teamName, player1, player2, discord1, discord2: discord2 || null },
+    value: { name: teamName, player1, player2, discord1, discord2: discord2 || null, reserve },
   };
 }
 

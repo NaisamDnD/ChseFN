@@ -1,3 +1,6 @@
+const TEAM_COLUMNS =
+  'id, name, player1, player2, discord1, discord1_id AS discord1Id, discord2, discord2_id AS discord2Id, created_at AS createdAt, reserve';
+
 export function createDb(d1) {
   function mapTeamRow(row) {
     return {
@@ -10,6 +13,7 @@ export function createDb(d1) {
       discord2: row.discord2,
       discord2Id: row.discord2Id,
       createdAt: row.createdAt,
+      reserve: Boolean(row.reserve),
     };
   }
 
@@ -22,12 +26,13 @@ export function createDb(d1) {
       discord1Id,
       discord2,
       discord2Id,
+      reserve = false,
     }) {
       const createdAt = new Date().toISOString();
       const info = await d1
         .prepare(
-          `INSERT INTO teams (name, player1, player2, discord1, discord1_id, discord2, discord2_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO teams (name, player1, player2, discord1, discord1_id, discord2, discord2_id, created_at, reserve)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           name,
@@ -37,7 +42,8 @@ export function createDb(d1) {
           discord1Id,
           discord2,
           discord2Id,
-          createdAt
+          createdAt,
+          reserve ? 1 : 0
         )
         .run();
 
@@ -51,13 +57,14 @@ export function createDb(d1) {
         discord2,
         discord2Id,
         createdAt,
+        reserve,
       };
     },
 
     async getTeam(id) {
       const { results } = await d1
         .prepare(
-          `SELECT id, name, player1, player2, discord1, discord1_id AS discord1Id, discord2, discord2_id AS discord2Id, created_at AS createdAt
+          `SELECT ${TEAM_COLUMNS}
            FROM teams
            WHERE id = ?`
         )
@@ -67,16 +74,31 @@ export function createDb(d1) {
       return results[0] ? mapTeamRow(results[0]) : null;
     },
 
+    // Teams in the tournament; the waitlist comes from listReserves.
     async listTeams() {
       const { results } = await d1
+        .prepare(`SELECT ${TEAM_COLUMNS} FROM teams WHERE reserve = 0 ORDER BY id ASC`)
+        .all();
+      return results.map(mapTeamRow);
+    },
+
+    async listReserves() {
+      const { results } = await d1
+        .prepare(`SELECT ${TEAM_COLUMNS} FROM teams WHERE reserve = 1 ORDER BY id ASC`)
+        .all();
+      return results.map(mapTeamRow);
+    },
+
+    // One statement, so two slots opening at once never promote the same reserve.
+    async promoteReserve() {
+      const { results } = await d1
         .prepare(
-          `SELECT id, name, player1, player2, discord1, discord1_id AS discord1Id, discord2, discord2_id AS discord2Id, created_at AS createdAt
-           FROM teams
-           ORDER BY id ASC`
+          `UPDATE teams SET reserve = 0
+           WHERE id = (SELECT id FROM teams WHERE reserve = 1 ORDER BY id LIMIT 1)
+           RETURNING ${TEAM_COLUMNS}`
         )
         .all();
-
-      return results.map(mapTeamRow);
+      return results[0] ? mapTeamRow(results[0]) : null;
     },
 
     async deleteTeam(id) {

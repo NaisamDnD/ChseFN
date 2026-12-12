@@ -501,6 +501,7 @@
 
     let isAuthenticated = false;
     let registeredTeams = [];
+    let reserveTeams = [];
     let savedResults = [];
     let totalGames = 6;
     let maxTeams = 20;
@@ -823,7 +824,7 @@
     }
 
     function renderTeamsTable() {
-      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})`;
+      teamsHeading.textContent = `Registered Teams (${registeredTeams.length}/${maxTeams})${reserveTeams.length ? ` · Waitlist ${reserveTeams.length}` : ''}`;
       teamsBody.replaceChildren();
 
       if (!registeredTeams.length) {
@@ -835,9 +836,13 @@
         return;
       }
 
-      registeredTeams.forEach((team, idx) => {
+      const rows = [
+        ...registeredTeams.map((team, idx) => ({ team, label: idx + 1 })),
+        ...reserveTeams.map((team, idx) => ({ team, label: `W${idx + 1}` })),
+      ];
+      rows.forEach(({ team, label }) => {
         const tr = document.createElement('tr');
-        tr.appendChild(el('td', '', idx + 1));
+        tr.appendChild(el('td', '', label));
 
         const nameTd = el('td', 'team-name', team.name);
         nameTd.setAttribute('dir', 'auto');
@@ -866,7 +871,7 @@
         delBtn.type = 'button';
         delBtn.appendChild(el('span', '', 'Delete'));
         delBtn.addEventListener('click', async () => {
-          if (!confirm(`Delete team "${team.name}", remove their Discord participant roles, and delete all of its recorded game results?`)) {
+          if (!confirm(`Delete team "${team.name}", remove their Discord roles, and delete all of its recorded game results?${team.reserve ? '' : ' The first waitlisted duo takes the slot.'}`)) {
             return;
           }
           setStatus(teamsStatus, '');
@@ -916,6 +921,7 @@
 
     function applyAdminData(data) {
       registeredTeams = data.teams;
+      reserveTeams = data.reserves;
       savedResults = data.results;
       totalGames = data.games;
       maxTeams = data.maxTeams;

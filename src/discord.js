@@ -13,6 +13,7 @@ export function createDiscord({
   token,
   guildId,
   roleId,
+  reserveRoleId,
   fetch: fetchFn = globalThis.fetch,
 } = {}) {
   function assertToken() {
@@ -33,13 +34,16 @@ export function createDiscord({
     }
   }
 
-  function assertRole() {
-    if (!roleId) {
+  // Participants get roleId; waitlisted (reserve) players get reserveRoleId.
+  function teamRoleId(reserve) {
+    const id = reserve ? reserveRoleId : roleId;
+    if (!id) {
       throw new DiscordError('Discord bot configuration is incomplete', {
         status: 500,
-        body: 'Missing DISCORD_PARTICIPANT_ROLE_ID',
+        body: reserve ? 'Missing DISCORD_RESERVE_ROLE_ID' : 'Missing DISCORD_PARTICIPANT_ROLE_ID',
       });
     }
+    return id;
   }
 
   function assertChannelId(channelId) {
@@ -198,20 +202,18 @@ export function createDiscord({
       };
     },
 
-    async addRole(userId) {
+    async addRole(userId, { reserve = false } = {}) {
       assertGuild();
-      assertRole();
       await request(
-        `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+        `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(teamRoleId(reserve))}`,
         { method: 'PUT', action: 'add role' }
       );
     },
 
-    async removeRole(userId) {
+    async removeRole(userId, { reserve = false } = {}) {
       assertGuild();
-      assertRole();
       await request(
-        `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+        `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}/roles/${encodeURIComponent(teamRoleId(reserve))}`,
         { method: 'DELETE', action: 'remove role', allow404: true }
       );
     },

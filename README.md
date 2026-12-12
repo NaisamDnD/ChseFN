@@ -34,6 +34,7 @@ npm test
 | `FORTNITE_API_KEY` | Yes | Secret [fortnite-api.com](https://fortnite-api.com) API key used to look up and verify Epic Games display names (`GET /api/epic-lookup` and `POST /api/register`). Set in `.dev.vars` locally and via `npx wrangler secret put FORTNITE_API_KEY` for production. |
 | `DISCORD_GUILD_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the tournament Discord server ID. |
 | `DISCORD_PARTICIPANT_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Participant role ID assigned on registration, removed when a team is deleted, and pinged in `#lobby-codes`, `#leaderboard`, and `#announcements`. |
+| `DISCORD_RESERVE_ROLE_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the Reserve role given to waitlisted duos. It has the same channel access as Participant. |
 | `DISCORD_LOBBY_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#lobby-codes` channel ID where custom matchmaking codes are posted. |
 | `DISCORD_LEADERBOARD_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#leaderboard` channel ID where standings screenshots are posted after each saved game. |
 | `DISCORD_ANNOUNCEMENTS_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the `#announcements` channel ID where the final champion summary and winner card image are posted after the final game. |
@@ -124,6 +125,10 @@ curl -X POST -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: applic
 ```
 
 `/withdraw` lets a registered player cancel their own team's registration before any results are saved. It asks for confirmation, removes the Participant role from the listed players, and logs the withdrawal in the ticket-logs channel. The definition is `WITHDRAW_COMMAND` in `src/withdraw.js`; register it the same way as `/purge`.
+
+### Waitlist
+
+Once `RULES.maxTeams` (20) teams are registered, up to `RULES.maxReserves` (5) more duos can register as reserves (`teams.reserve = 1`) and get the Reserve role. Whenever a playing team is removed (by `/withdraw` or the admin Delete button), the earliest reserve is moved into the tournament, swapped to the Participant role and pinged in `#lobby-codes`. To swap a no-show on the day, delete that team in `/admin`.
 
 
 ## Local replay reader
