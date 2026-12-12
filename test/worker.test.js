@@ -1084,18 +1084,18 @@ test('lobby reminders go out once when due, and a re-sent code replaces them', a
       const { startUnix } = await (await postLobby(2)).json();
       postedMessages.length = 0;
 
-      Date.now = () => (startUnix - 5 * 60) * 1000;
+      Date.now = () => (startUnix - 60) * 1000;
       await worker.scheduled({ cron: '* * * * *' }, env);
-      assert.deepEqual(postedMessages.map((m) => m.payload.content.match(/\*\*(.+?)\*\*/)[1]), ['5 minutes left']);
+      assert.deepEqual(postedMessages.map((m) => m.payload.content.match(/\*\*(.+?)\*\*/)[1]), ['1 minute left']);
 
       Date.now = () => (startUnix + 30) * 1000;
       await worker.scheduled({ cron: '* * * * *' }, env);
       await worker.scheduled({ cron: '* * * * *' }, env);
       const contents = postedMessages.map((m) => m.payload.content);
-      assert.equal(contents.length, 3);
-      assert.match(contents[1], /1 minute left.*Game 2/);
-      assert.match(contents[2], /Game 2 of 6 is live/);
-      assert.ok(contents.every((c) => c.startsWith(`<@&${ROLE_ID}>`) && !/Game 1\b/.test(c)));
+      assert.equal(contents.length, 2);
+      assert.match(contents[0], new RegExp(`^<@&${ROLE_ID}> .*1 minute left.*Game 2`));
+      // The "live" post tags nobody.
+      assert.equal(contents[1], '🔴 **Game 2 of 6 is live — good luck!**');
       assert.ok(postedMessages.every((m) => m.channelId === LOBBY_CHANNEL_ID));
     });
   } finally {
@@ -1119,9 +1119,9 @@ test('a test lobby post and its reminders go to the staff test channel and ping 
       Date.now = () => (startUnix + 30) * 1000;
       await worker.scheduled({ cron: '* * * * *' }, env);
     });
-    assert.equal(postedMessages.length, 4);
+    assert.equal(postedMessages.length, 3);
     assert.ok(postedMessages.every((m) => m.channelId === 'test-lobby'));
-    assert.ok(postedMessages.every((m) => m.payload.content.startsWith('<@&staff-role>')));
+    assert.ok(postedMessages.slice(0, 2).every((m) => m.payload.content.startsWith('<@&staff-role>')));
     assert.ok(postedMessages.every((m) => !(m.payload.allowed_mentions.roles ?? []).includes('staff-role')));
   } finally {
     Date.now = realNow;

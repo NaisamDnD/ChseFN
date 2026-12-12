@@ -29,7 +29,7 @@ DISCORD = "https://discord.com/api/v10"
 BOT_USER_ID = "1580161611870634026"
 GAMES = 6
 MAX_TEAMS = 20
-REMINDERS = ["5 minutes left", "1 minute left", "is live"]
+REMINDERS = ["1 minute left", "is live"]
 TEAM_NAMES = [
     "Island Kings", "Reef Raiders", "Atoll Snipers", "Male Mavericks", "Lagoon Legends",
     "Coral Crushers", "Wave Riders", "Dhoni Squad", "Tuna Titans", "Sandbar Sharks",

@@ -186,9 +186,8 @@ function formatLobbyMessage({ roleId, game, code, startUnix }) {
 
 function lobbyFollowUps({ roleId, game, startUnix }) {
   return [
-    { sendAt: startUnix - 5 * 60, content: `<@&${roleId}> ⏰ **5 minutes left** to queue for Game ${game} — closes <t:${startUnix}:R>.` },
     { sendAt: startUnix - 60, content: `<@&${roleId}> ⚠️ **1 minute left** — get in the Game ${game} queue now! Closes <t:${startUnix}:R>.` },
-    { sendAt: startUnix, content: `<@&${roleId}> 🔴 **Game ${game} of ${RULES.games} is live — good luck!**` },
+    { sendAt: startUnix, content: `🔴 **Game ${game} of ${RULES.games} is live — good luck!**` },
   ];
 }
 
