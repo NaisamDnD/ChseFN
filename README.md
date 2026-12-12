@@ -43,6 +43,7 @@ npm test
 | `DISCORD_TICKET_LOGS_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the channel ID where plain-text transcripts (`transcript-<channel>.txt`) are archived when tickets are closed. |
 | `DISCORD_SUPPORT_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the support channel ID where `POST /api/admin/ticket-panel` (the **Post Ticket Panel** button in `/admin`) posts the ticket panel message. |
 | `DISCORD_MEMBER_COUNT_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the locked voice channel the Worker renames to `Members: N` every 10 minutes (cron trigger). |
+| `DISCORD_TEAM_COUNT_CHANNEL_ID` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the locked voice channel renamed to `Teams: N/20` on the same 10-minute cron. |
 | `PUBLIC_SITE_URL` | Yes | Plain var in `wrangler.jsonc` (`vars`) for the public site URL (`https://kaanifn.pages.dev`) rendered for leaderboard screenshots and linked in captions. |
 | `BROWSER` (Browser Rendering binding) | Yes | Cloudflare Browser Rendering binding configured in `wrangler.jsonc` (`browser`) used via `@cloudflare/puppeteer` to capture `#standings` and final winner card screenshots. |
 | `DB` (D1 binding) | Yes | Cloudflare D1 database (`chsefn`), configured in `wrangler.jsonc` with migrations in `migrations/`. |

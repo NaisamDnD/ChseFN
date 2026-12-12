@@ -903,6 +903,8 @@ export function createWorker({ captureScreenshots = captureGameScreenshots } = {
       if (event.cron === MEMBER_COUNT_CRON) {
         const count = await discord.getMemberCount();
         await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `Members: ${count}`);
+        const teams = await createDb(env.DB).listTeams();
+        await discord.renameChannel(env.DISCORD_TEAM_COUNT_CHANNEL_ID, `Teams: ${teams.length}/${RULES.maxTeams}`);
       }
     },
   };

@@ -1664,7 +1664,7 @@ test('PUT /api/admin/games/6 skips 2nd/3rd lines when only one team exists and p
   }
 });
 
-test('scheduled run renames the member count channel to the current member count', async () => {
+test('scheduled run renames the member and team count channels', async () => {
   const calls = [];
   const stubFetch = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method, body: init.body });
@@ -1675,10 +1675,13 @@ test('scheduled run renames the member count channel to the current member count
   };
 
   await withStubbedFetch(stubFetch, () =>
-    worker.scheduled({ cron: '*/10 * * * *' }, { ...makeEnv(createFakeD1()), DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel' })
+    worker.scheduled({ cron: '*/10 * * * *' }, {
+      ...makeEnv(createFakeD1()),
+      DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel',
+      DISCORD_TEAM_COUNT_CHANNEL_ID: 'team-channel',
+    })
   );
 
-  const rename = calls.find((c) => c.method === 'PATCH');
-  assert.match(rename.url, /\/channels\/count-channel$/);
-  assert.deepEqual(JSON.parse(rename.body), { name: 'Members: 42' });
+  const renames = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url.split('/').at(-1), JSON.parse(c.body).name]);
+  assert.deepEqual(renames, [['count-channel', 'Members: 42'], ['team-channel', 'Teams: 0/20']]);
 });
