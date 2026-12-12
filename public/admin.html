@@ -249,6 +249,10 @@
                 placeholder="e.g. KAANI-G1"
               >
             </div>
+            <label class="field field-compact">
+              <span>Test run</span>
+              <span><input id="lobby-test-input" type="checkbox"> Post to #lobby-test</span>
+            </label>
             <div>
               <button type="submit" class="fn-btn fn-btn-yellow" id="lobby-review-btn">
                 <span>Send Lobby Code to Discord</span>
@@ -257,7 +261,7 @@
           </form>
 
           <div class="lobby-confirm" id="lobby-confirm-box" hidden>
-            <p class="lobby-confirm-title">Confirm message to post in #lobby-codes</p>
+            <p class="lobby-confirm-title" id="lobby-confirm-title">Confirm message to post in #lobby-codes</p>
             <pre class="lobby-preview" id="lobby-preview"></pre>
             <div class="actions-row">
               <button type="button" class="fn-btn fn-btn-yellow fn-btn-sm" id="lobby-confirm-btn">
@@ -459,6 +463,8 @@
     const lobbyForm = document.getElementById('lobby-form');
     const lobbyGameSelect = document.getElementById('lobby-game-select');
     const lobbyCodeInput = document.getElementById('lobby-code-input');
+    const lobbyTestInput = document.getElementById('lobby-test-input');
+    const lobbyConfirmTitle = document.getElementById('lobby-confirm-title');
     const lobbyReviewBtn = document.getElementById('lobby-review-btn');
     const lobbyConfirmBox = document.getElementById('lobby-confirm-box');
     const lobbyPreview = document.getElementById('lobby-preview');
@@ -1016,9 +1022,10 @@
         return;
       }
 
-      pendingLobby = { game, code };
+      pendingLobby = { game, code, test: lobbyTestInput.checked };
+      lobbyConfirmTitle.textContent = `Confirm message to post in ${lobbyTestInput.checked ? '#lobby-test' : '#lobby-codes'}`;
       lobbyPreview.textContent =
-        `@Participant Game ${game} of ${totalGames} — lobby is open!\n` +
+        `${lobbyTestInput.checked ? '@Staff (no ping)' : '@Participant'} Game ${game} of ${totalGames} — lobby is open!\n` +
         `Matchmaking code: ${code}\n` +
         `Queue up now. The match starts as soon as all teams are in the queue, and at the latest ~10 minutes from now (live Discord countdown).`;
       lobbyConfirmBox.hidden = false;
@@ -1038,7 +1045,8 @@
       lobbyConfirmBtn.disabled = true;
       lobbyCancelBtn.disabled = true;
       if (confirmLabel) confirmLabel.textContent = 'Posting…';
-      setStatus(lobbyStatus, 'Posting lobby code to #lobby-codes…');
+      const channelName = payload.test ? '#lobby-test' : '#lobby-codes';
+      setStatus(lobbyStatus, `Posting lobby code to ${channelName}…`);
 
       try {
         const data = await api('/api/admin/lobby', {
@@ -1050,7 +1058,7 @@
         lobbyCodeInput.value = '';
         setStatus(
           lobbyStatus,
-          `Posted Game ${data.game} lobby code (${data.code}) to #lobby-codes.`,
+          `Posted Game ${data.game} lobby code (${data.code}) to ${channelName}.`,
           'ok'
         );
       } catch (err) {

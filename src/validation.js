@@ -328,5 +328,5 @@ export function validateLobbyPost(body) {
     };
   }
 
-  return { ok: true, value: { game, code } };
+  return { ok: true, value: { game, code, test: body.test === true } };
 }

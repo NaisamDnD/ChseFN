@@ -414,11 +414,11 @@ test('validateGameResults checks game range, team uniqueness, placement uniquene
 test('validateLobbyPost trims valid matchmaking codes and rejects invalid games or codes', () => {
   assert.deepEqual(validateLobbyPost({ game: 1, code: '  Kaani_Cup-01  ' }), {
     ok: true,
-    value: { game: 1, code: 'Kaani_Cup-01' },
+    value: { game: 1, code: 'Kaani_Cup-01', test: false },
   });
-  assert.deepEqual(validateLobbyPost({ game: RULES.games, code: 'abc' }), {
+  assert.deepEqual(validateLobbyPost({ game: RULES.games, code: 'abc', test: true }), {
     ok: true,
-    value: { game: RULES.games, code: 'abc' },
+    value: { game: RULES.games, code: 'abc', test: true },
   });
 
   const badInputs = [

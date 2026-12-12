@@ -706,18 +706,17 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
       return jsonResponse(check.status, { error: check.error });
     }
 
-    const { game, code } = check.value;
+    const { game, code, test } = check.value;
+    // A test run goes to the staff-only channel and names the Staff role. Posts only notify the
+    // Participant role (postMessage's allowed_mentions), so a test pings nobody.
+    const channelId = test ? env.DISCORD_LOBBY_TEST_CHANNEL_ID : env.DISCORD_LOBBY_CHANNEL_ID;
+    const roleId = test ? env.DISCORD_STAFF_ROLE_ID : env.DISCORD_PARTICIPANT_ROLE_ID;
     const startUnix = Math.floor(Date.now() / 1000) + LOBBY_COUNTDOWN_SECONDS;
-    const content = formatLobbyMessage({
-      roleId: env.DISCORD_PARTICIPANT_ROLE_ID,
-      game,
-      code,
-      startUnix,
-    });
+    const content = formatLobbyMessage({ roleId, game, code, startUnix });
 
     const discord = createDiscordClient(env);
     try {
-      await discord.postMessage(env.DISCORD_LOBBY_CHANNEL_ID, { content });
+      await discord.postMessage(channelId, { content });
     } catch (err) {
       return discordFailureResponse(
         err,
@@ -727,13 +726,10 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
 
     // A re-sent code replaces the previous lobby's pending reminders.
     await db.replaceScheduledPosts(
-      lobbyFollowUps({ roleId: env.DISCORD_PARTICIPANT_ROLE_ID, game, startUnix }).map((post) => ({
-        ...post,
-        channelId: env.DISCORD_LOBBY_CHANNEL_ID,
-      }))
+      lobbyFollowUps({ roleId, game, startUnix }).map((post) => ({ ...post, channelId }))
     );
 
-    return jsonResponse(200, { ok: true, game, code, startUnix });
+    return jsonResponse(200, { ok: true, game, code, test, startUnix });
   }
 
   if (pathname === '/api/admin/import') {

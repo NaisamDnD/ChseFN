@@ -1104,6 +1104,31 @@ test('lobby reminders go out once when due, and a re-sent code replaces them', a
   }
 });
 
+test('a test lobby post and its reminders go to the staff test channel and ping nobody', async () => {
+  const d1 = createFakeD1();
+  const env = { ...makeEnv(d1), DISCORD_LOBBY_TEST_CHANNEL_ID: 'test-lobby', DISCORD_STAFF_ROLE_ID: 'staff-role' };
+  const { stubFetch, postedMessages } = createDiscordFetchStub({});
+  const realNow = Date.now;
+  try {
+    await withStubbedFetch(stubFetch, async () => {
+      const res = await worker.fetch(
+        apiRequest('/api/admin/lobby', { method: 'POST', token: 'test-admin-secret', body: { game: 1, code: 'KAANI-1', test: true } }),
+        env
+      );
+      const { startUnix } = await res.json();
+      Date.now = () => (startUnix + 30) * 1000;
+      await worker.scheduled({ cron: '* * * * *' }, env);
+    });
+    assert.equal(postedMessages.length, 4);
+    assert.ok(postedMessages.every((m) => m.channelId === 'test-lobby'));
+    assert.ok(postedMessages.every((m) => m.payload.content.startsWith('<@&staff-role>')));
+    assert.ok(postedMessages.every((m) => !(m.payload.allowed_mentions.roles ?? []).includes('staff-role')));
+  } finally {
+    Date.now = realNow;
+    d1.close();
+  }
+});
+
 test('PUT /api/admin/games/:n posts standings PNG with role ping to #leaderboard, and still saves when screenshot or Discord fails', async () => {
   const d1 = createFakeD1();
   const fakeBrowser = { kind: 'fake-browser-binding' };
