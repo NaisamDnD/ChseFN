@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import worker, { createWorker } from '../src/worker.js';
+import worker, { countdownChannelName, createWorker } from '../src/worker.js';
 import { createFakeD1 } from './helpers/d1.js';
 
 const FIXTURE_PATH = path.resolve(
@@ -1689,7 +1689,7 @@ test('PUT /api/admin/games/6 skips 2nd/3rd lines when only one team exists and p
   }
 });
 
-test('scheduled run renames the member and team count channels', async () => {
+test('scheduled run renames the member, team and countdown channels', async () => {
   const calls = [];
   const stubFetch = async (url, init = {}) => {
     calls.push({ url: String(url), method: init.method, body: init.body });
@@ -1704,9 +1704,22 @@ test('scheduled run renames the member and team count channels', async () => {
       ...makeEnv(createFakeD1()),
       DISCORD_MEMBER_COUNT_CHANNEL_ID: 'count-channel',
       DISCORD_TEAM_COUNT_CHANNEL_ID: 'team-channel',
+      DISCORD_COUNTDOWN_CHANNEL_ID: 'countdown-channel',
+      TOURNAMENT_DATE: '2999-01-01',
     })
   );
 
   const renames = calls.filter((c) => c.method === 'PATCH').map((c) => [c.url.split('/').at(-1), JSON.parse(c.body).name]);
-  assert.deepEqual(renames, [['count-channel', 'Members: 42'], ['team-channel', 'Teams: 0/20']]);
+  assert.deepEqual(renames.slice(0, 2), [['count-channel', '👥 Members: 42'], ['team-channel', '🏆 Teams: 0/20']]);
+  assert.deepEqual(renames[2][0], 'countdown-channel');
+  assert.match(renames[2][1], /^⏳ Starts in \d+ days$/);
+});
+
+test('countdown counts Maldives calendar days', () => {
+  // 18:59 UTC on the 12th is 23:59 on the 12th in the Maldives; 19:00 UTC is already the 13th.
+  assert.equal(countdownChannelName('2026-12-18', Date.parse('2026-12-12T18:59:00Z')), '⏳ Starts in 6 days');
+  assert.equal(countdownChannelName('2026-12-18', Date.parse('2026-12-12T19:00:00Z')), '⏳ Starts in 5 days');
+  assert.equal(countdownChannelName('2026-12-18', Date.parse('2026-12-17T12:00:00Z')), '⏳ Starts tomorrow');
+  assert.equal(countdownChannelName('2026-12-18', Date.parse('2026-12-17T19:00:00Z')), '🔴 Tournament day!');
+  assert.equal(countdownChannelName('2026-12-18', Date.parse('2026-12-18T19:00:00Z')), '🏁 Tournament over');
 });

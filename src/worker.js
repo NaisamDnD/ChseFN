@@ -30,6 +30,18 @@ const MAX_IMPORT_BYTES = 1024 * 1024;
 const LOBBY_COUNTDOWN_SECONDS = 10 * 60;
 // Must match the slower trigger in wrangler.jsonc; Discord allows 2 channel renames per 10 minutes.
 const MEMBER_COUNT_CRON = '*/10 * * * *';
+const MALDIVES_UTC_OFFSET_MS = 5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Name for the countdown channel, counted in whole Maldives calendar days to tournamentDate (YYYY-MM-DD).
+export function countdownChannelName(tournamentDate, nowMs) {
+  const today = Math.floor((nowMs + MALDIVES_UTC_OFFSET_MS) / DAY_MS);
+  const days = Date.parse(`${tournamentDate}T00:00:00Z`) / DAY_MS - today;
+  if (days > 1) return `⏳ Starts in ${days} days`;
+  if (days === 1) return '⏳ Starts tomorrow';
+  if (days === 0) return '🔴 Tournament day!';
+  return '🏁 Tournament over';
+}
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -980,9 +992,13 @@ export function createWorker({ captureScreenshots = captureGameScreenshots } = {
       }
       if (event.cron === MEMBER_COUNT_CRON) {
         const count = await discord.getMemberCount();
-        await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `Members: ${count}`);
+        await discord.renameChannel(env.DISCORD_MEMBER_COUNT_CHANNEL_ID, `👥 Members: ${count}`);
         const teams = await createDb(env.DB).listTeams();
-        await discord.renameChannel(env.DISCORD_TEAM_COUNT_CHANNEL_ID, `Teams: ${teams.length}/${RULES.maxTeams}`);
+        await discord.renameChannel(env.DISCORD_TEAM_COUNT_CHANNEL_ID, `🏆 Teams: ${teams.length}/${RULES.maxTeams}`);
+        await discord.renameChannel(
+          env.DISCORD_COUNTDOWN_CHANNEL_ID,
+          countdownChannelName(env.TOURNAMENT_DATE, Date.now())
+        );
       }
     },
   };
