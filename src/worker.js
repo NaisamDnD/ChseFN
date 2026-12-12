@@ -6,6 +6,7 @@ import { matchTeams, parseFnpr } from './fnpr.js';
 import { RULES } from './rules.js';
 import { captureGameScreenshots } from './screenshot.js';
 import { leaderboard } from './scoring.js';
+import { buildEdit, buildNewMessage, editableParts, parseMessageLink } from './bot-messages.js';
 import { handlePurgeCommand } from './purge.js';
 import { handleWithdrawInteraction, isWithdrawButton, removeTeam } from './withdraw.js';
 import {
@@ -730,6 +731,78 @@ async function handleApiRequest(request, env, ctx, url, captureScreenshots) {
     );
 
     return jsonResponse(200, { ok: true, game, code, test, startUnix });
+  }
+
+  if (pathname === '/api/admin/channels') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    if (method !== 'GET') {
+      return jsonResponse(405, { error: 'Method Not Allowed' });
+    }
+    let channels;
+    try {
+      channels = await createDiscordClient(env).listChannels();
+    } catch (err) {
+      return discordFailureResponse(err);
+    }
+    // Text (0) and announcement (5) channels, in the order Discord shows them.
+    const textChannels = channels
+      .filter((ch) => ch.type === 0 || ch.type === 5)
+      .sort((a, b) => a.position - b.position)
+      .map((ch) => ({ id: ch.id, name: ch.name }));
+    return jsonResponse(200, { channels: textChannels });
+  }
+
+  if (pathname === '/api/admin/message') {
+    if (!(await isAuthorized(request, env))) {
+      return jsonResponse(401, { error: 'Unauthorized' });
+    }
+    const discord = createDiscordClient(env);
+    const discordError = (err) =>
+      discordFailureResponse(err, `Discord said no: ${errorMessage(err)}. The bot can only post where it has access, and only edit its own messages.`);
+
+    if (method === 'POST') {
+      let body;
+      try {
+        body = await readJsonBody(request);
+      } catch (err) {
+        return jsonResponse(err.status || 400, { error: err.message });
+      }
+      const built = buildNewMessage(body, { participantRoleId: env.DISCORD_PARTICIPANT_ROLE_ID });
+      if (!built.ok) return jsonResponse(built.status, { error: built.error });
+      try {
+        const sent = await discord.postMessage(built.channelId, built.payload);
+        return jsonResponse(200, { ok: true, link: `https://discord.com/channels/${env.DISCORD_GUILD_ID}/${built.channelId}/${sent.id}` });
+      } catch (err) {
+        return discordError(err);
+      }
+    }
+
+    if (method === 'GET' || method === 'PATCH') {
+      let body = {};
+      if (method === 'PATCH') {
+        try {
+          body = await readJsonBody(request);
+        } catch (err) {
+          return jsonResponse(err.status || 400, { error: err.message });
+        }
+      }
+      const link = parseMessageLink(method === 'GET' ? url.searchParams.get('link') : body.link, env.DISCORD_GUILD_ID);
+      if (!link.ok) return jsonResponse(link.status, { error: link.error });
+      try {
+        const message = await discord.getMessage(link.channelId, link.messageId);
+        if (method === 'GET') return jsonResponse(200, editableParts(message));
+        const edit = buildEdit(message, body);
+        if (!edit.ok) return jsonResponse(edit.status, { error: edit.error });
+        await discord.editMessage(link.channelId, link.messageId, edit.payload);
+        return jsonResponse(200, { ok: true });
+      } catch (err) {
+        return discordError(err);
+      }
+    }
+
+    return jsonResponse(405, { error: 'Method Not Allowed' });
   }
 
   if (pathname === '/api/admin/import') {

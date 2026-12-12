@@ -273,6 +273,26 @@ export function createDiscord({
       });
     },
 
+    async getMessage(channelId, messageId) {
+      assertChannelId(channelId);
+      return request(`/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`, {
+        method: 'GET',
+        action: 'get message',
+        parseJson: true,
+      });
+    },
+
+    async editMessage(channelId, messageId, payload) {
+      assertChannelId(channelId);
+      return request(`/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        action: 'edit message',
+        parseJson: true,
+      });
+    },
+
     async listChannels() {
       assertGuild();
       const channels = await request(`/guilds/${encodeURIComponent(guildId)}/channels`, {

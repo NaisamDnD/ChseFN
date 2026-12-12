@@ -445,7 +445,8 @@
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   padding: 11px 14px;
   border-radius: 2px;
@@ -456,10 +457,16 @@
 }
 
 .field input:focus,
-.field select:focus {
+.field select:focus,
+.field textarea:focus {
   outline: none;
   border-color: var(--fn-yellow);
   box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.22);
+}
+
+.field textarea {
+  resize: vertical;
+  font-family: inherit;
 }
 
 .field input[type='file'] {

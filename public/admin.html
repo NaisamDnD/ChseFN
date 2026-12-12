@@ -73,6 +73,10 @@
           <svg aria-hidden="true"><use href="#ico-shield"/></svg>
           <span>Registered Teams</span>
         </a>
+        <a class="nav-item" href="#messages-card">
+          <svg aria-hidden="true"><use href="#ico-bolt"/></svg>
+          <span>Bot Messages</span>
+        </a>
         <a class="nav-item" href="#tickets-card">
           <svg aria-hidden="true"><use href="#ico-crown"/></svg>
           <span>Support Tickets</span>
@@ -427,6 +431,62 @@
           </div>
           <div class="status-msg" id="ticket-panel-status" role="status" aria-live="polite"></div>
         </section>
+
+        <section class="panel" id="messages-card" hidden>
+          <div class="panel-head">
+            <h2>Bot Messages</h2>
+            <span class="panel-meta">Post or edit as the bot</span>
+          </div>
+          <form id="message-form">
+            <div class="toolbar">
+              <div class="field field-compact">
+                <label for="message-mode">Action</label>
+                <select id="message-mode">
+                  <option value="new">Send a new message</option>
+                  <option value="edit">Edit a bot message</option>
+                </select>
+              </div>
+              <div class="field" data-mode="new">
+                <label for="message-channel">Channel</label>
+                <select id="message-channel"></select>
+              </div>
+              <div class="field field-compact" data-mode="new">
+                <label for="message-style">Style</label>
+                <select id="message-style">
+                  <option value="plain">Plain text</option>
+                  <option value="embed">Embed card</option>
+                </select>
+              </div>
+              <div class="field field-compact" data-mode="new">
+                <label for="message-ping">Ping</label>
+                <select id="message-ping">
+                  <option value="none">No ping</option>
+                  <option value="everyone">@everyone</option>
+                  <option value="participant">@Participant</option>
+                </select>
+              </div>
+              <div class="field" data-mode="edit" hidden>
+                <label for="message-link">Message link</label>
+                <input id="message-link" type="url" autocomplete="off" placeholder="Right-click the message, then Copy Message Link">
+              </div>
+              <div data-mode="edit" hidden>
+                <button type="button" class="fn-btn fn-btn-blue" id="message-load-btn"><span>Load</span></button>
+              </div>
+            </div>
+            <div class="field" id="message-title-field" hidden style="margin-bottom: 14px;">
+              <label for="message-title">Title</label>
+              <input id="message-title" type="text" maxlength="256" autocomplete="off">
+            </div>
+            <div class="field" style="margin-bottom: 14px;">
+              <label for="message-text">Message</label>
+              <textarea id="message-text" rows="8" maxlength="4096" placeholder="Discord formatting works: **bold**, *italic*, links"></textarea>
+            </div>
+            <div class="actions-row">
+              <button type="submit" class="fn-btn fn-btn-yellow" id="message-submit-btn"><span>Send Message</span></button>
+            </div>
+          </form>
+          <div class="status-msg" id="message-status" role="status" aria-live="polite"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -455,6 +515,123 @@
     const importCard = document.getElementById('import-card');
     const teamsCard = document.getElementById('teams-card');
     const ticketsCard = document.getElementById('tickets-card');
+    const messagesCard = document.getElementById('messages-card');
+    const messageForm = document.getElementById('message-form');
+    const messageMode = document.getElementById('message-mode');
+    const messageChannel = document.getElementById('message-channel');
+    const messageStyle = document.getElementById('message-style');
+    const messagePing = document.getElementById('message-ping');
+    const messageLink = document.getElementById('message-link');
+    const messageLoadBtn = document.getElementById('message-load-btn');
+    const messageTitleField = document.getElementById('message-title-field');
+    const messageTitle = document.getElementById('message-title');
+    const messageText = document.getElementById('message-text');
+    const messageSubmitBtn = document.getElementById('message-submit-btn');
+    const messageStatus = document.getElementById('message-status');
+    // Set by Load: whether the message being edited is an embed; null until one is loaded.
+    let loadedIsEmbed = null;
+
+    async function loadMessageChannels() {
+      if (messageChannel.options.length) return;
+      try {
+        const { channels } = await api('/api/admin/channels');
+        channels.forEach((ch) => {
+          const opt = el('option', '', `#${ch.name}`);
+          opt.value = ch.id;
+          messageChannel.appendChild(opt);
+        });
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        setStatus(messageStatus, `Could not load channels: ${err.message}`, 'err');
+      }
+    }
+
+    function renderMessageForm() {
+      const editing = messageMode.value === 'edit';
+      messageForm.querySelectorAll('[data-mode]').forEach((node) => {
+        node.hidden = node.dataset.mode !== messageMode.value;
+      });
+      messageTitleField.hidden = editing ? loadedIsEmbed !== true : messageStyle.value !== 'embed';
+      messageSubmitBtn.disabled = editing && loadedIsEmbed === null;
+      messageSubmitBtn.querySelector('span').textContent = editing ? 'Save Changes' : 'Send Message';
+    }
+
+    messageMode.addEventListener('change', () => {
+      loadedIsEmbed = null;
+      messageTitle.value = '';
+      messageText.value = '';
+      setStatus(messageStatus, '');
+      renderMessageForm();
+    });
+    messageStyle.addEventListener('change', renderMessageForm);
+    messageLink.addEventListener('input', () => {
+      loadedIsEmbed = null;
+      renderMessageForm();
+    });
+
+    messageLoadBtn.addEventListener('click', async () => {
+      setStatus(messageStatus, 'Loading message…');
+      try {
+        const qs = new URLSearchParams({ link: messageLink.value.trim() });
+        const data = await api(`/api/admin/message?${qs}`);
+        loadedIsEmbed = data.embed;
+        messageTitle.value = data.title;
+        messageText.value = data.text;
+        setStatus(messageStatus, data.embed ? 'Loaded an embed. Edit the title or text, then save.' : 'Loaded. Edit the text, then save.', 'ok');
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        loadedIsEmbed = null;
+        setStatus(messageStatus, err.message, 'err');
+      }
+      renderMessageForm();
+    });
+
+    messageForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editing = messageMode.value === 'edit';
+      const channelName = messageChannel.selectedOptions[0]?.textContent ?? 'the channel';
+      const question = editing
+        ? 'Save these changes to the message? Edits never ping anyone.'
+        : `Send this to ${channelName}${messagePing.value === 'none' ? '' : `, pinging ${messagePing.selectedOptions[0].textContent}`}?`;
+      if (!confirm(question)) return;
+
+      messageSubmitBtn.disabled = true;
+      setStatus(messageStatus, editing ? 'Saving…' : 'Sending…');
+      try {
+        const body = editing
+          ? { link: messageLink.value.trim(), title: messageTitle.value, text: messageText.value }
+          : {
+              channelId: messageChannel.value,
+              embed: messageStyle.value === 'embed',
+              ping: messagePing.value,
+              title: messageTitle.value,
+              text: messageText.value,
+            };
+        const data = await api('/api/admin/message', {
+          method: editing ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (editing) {
+          setStatus(messageStatus, 'Message updated.', 'ok');
+        } else {
+          messageTitle.value = '';
+          messageText.value = '';
+          setStatus(messageStatus, `Sent to ${channelName}. `, 'ok');
+          const a = el('a', 'text-link', 'Open in Discord');
+          a.href = data.link;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          messageStatus.appendChild(a);
+        }
+      } catch (err) {
+        if (err.status === 401) return handleAuthLoss();
+        setStatus(messageStatus, err.message, 'err');
+      } finally {
+        renderMessageForm();
+      }
+    });
+
     const logoutBtn = document.getElementById('logout-btn');
     const authForm = document.getElementById('auth-form');
     const passwordInput = document.getElementById('admin-password');
@@ -571,6 +748,8 @@
       importCard.hidden = !authenticated;
       teamsCard.hidden = !authenticated;
       ticketsCard.hidden = !authenticated;
+      messagesCard.hidden = !authenticated;
+      if (authenticated) loadMessageChannels();
       logoutBtn.hidden = !authenticated;
     }
 
